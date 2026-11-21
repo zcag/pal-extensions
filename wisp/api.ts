@@ -123,7 +123,7 @@ export const markRead = (id: number) => request<void>("POST", `/api/v1/conversat
 export const markUnread = (id: number) => request<void>("POST", `/api/v1/conversations/${id}/unread`);
 export const todo = (id: number, o: { until?: string; waiting?: boolean } = {}) => request<void>("POST", `/api/v1/conversations/${id}/todo`, undefined, o);
 export const clearTodo = (id: number) => request<void>("DELETE", `/api/v1/conversations/${id}/todo`);
-export const archive = (id: number) => request<void>("POST", `/api/v1/conversations/${id}/archive`);
+export const archive = (id: number, network = true) => request<void>("POST", `/api/v1/conversations/${id}/archive`, network ? undefined : { network: 0 });
 export const people = async (q: string, limit = 30) => (await request<{ people: Person[] }>("GET", "/api/v1/people", { q, limit })).people;
 export const person = (id: number) => request<Person & { reach: Reach[] }>("GET", `/api/v1/people/${id}`);
 export const compose = (accountId: number, to: string, text: string) => request<{ conversationId?: number; message?: Message }>("POST", "/api/v1/compose", undefined, { accountId, to: [to], text });

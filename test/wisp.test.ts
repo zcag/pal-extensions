@@ -34,9 +34,10 @@ describe("wisp views", () => {
     expect(visible({ rows, tab: "all", allRead: true })).toHaveLength(9);
     expect(texts(pop({ allRead: true }))).not.toContain("2 more");
     expect(v.title).toBe("2 unread · 1 for you · 1 to do");
-    expect(ids(v)).toEqual(["open", "preview", "reply", "read", "todo", "later", "archive", "web", "pal", "all-read"]);
+    expect(ids(v)).toEqual(["open", "preview", "reply", "read", "todo", "later", "archive", "ignore", "web", "pal", "all-read"]);
     expect(pop({ cursor: 3 }).actions.find((a) => a.id === "todo")!.title).toBe("Clear the To do");
-    expect(ids(pop({ cursor: 3 }))).toContain("unread");
+    expect(ids(pop({ cursor: 3 }))).toEqual(expect.arrayContaining(["unread"]));
+    expect(ids(pop({ cursor: 3 }))).not.toContain("ignore");
     expect(visible({ rows, tab: "gmail" }).map((r) => r.id)).toEqual([2, 3]);
     expect(pop({ tab: "gmail" }).actions.find((a) => a.id === "tab:gmail")!.shortcut).toBe("3");
     // More networks than fit: one row, the rest behind +N, which shows them all over two rows; every tab keeps its action, the ninth and on without a key.
@@ -140,6 +141,8 @@ describe("wisp", () => {
     expect(Date.parse((mock.posted(`/api/v1/conversations/${FAMILY}/todo`)[0].body as { until: string }).until)).toBeGreaterThan(T0);
     expect(await host.pick(X, "inbox", String(GRACE), "todo")).toMatchObject({ hud: "To do cleared: Grace Okafor" });
     expect(await host.pick(X, "inbox", String(RELEASES), "archive")).toMatchObject({ hud: "Done: #releases" });
+    expect(await host.pick(X, "inbox", String(FAMILY), "ignore")).toMatchObject({ hud: "Ignored until the next message: Family" });
+    expect(mock.posted(`/api/v1/conversations/${FAMILY}/archive`)[0].query).toBe("?network=0");
     expect(await host.pick(X, "inbox", String(ADA), "reply", { values: { text: "yes, 8pm" } })).toMatchObject({ toast: { title: "Sent" } });
     expect(mock.posted(`/api/v1/conversations/${ADA}/messages`)[0].body).toEqual({ text: "yes, 8pm" });
     expect(await host.pick(X, "inbox", String(ADA), "web", { ids: [String(ADA), String(Q4)] })).toEqual({ open: [`${mock.url}/all/${ADA}`, `${mock.url}/all/${Q4}`] });

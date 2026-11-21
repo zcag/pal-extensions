@@ -76,7 +76,7 @@ function morning(days = 1): string {
   return d.toISOString();
 }
 
-const DONE: Record<string, string> = { read: "Marked read", unread: "Marked unread", todo: "To do", "clear-todo": "To do cleared", later: "To do tomorrow", waiting: "Waiting on them", archive: "Done" };
+const DONE: Record<string, string> = { read: "Marked read", unread: "Marked unread", todo: "To do", "clear-todo": "To do cleared", later: "To do tomorrow", waiting: "Waiting on them", archive: "Done", ignore: "Ignored until the next message" };
 
 /** One write on one conversation. */
 async function write(id: number, action: string, c?: Conversation): Promise<void> {
@@ -88,6 +88,7 @@ async function write(id: number, action: string, c?: Conversation): Promise<void
     case "later": return api.todo(id, { until: morning() });
     case "waiting": return api.todo(id, { waiting: true, until: morning(3) });
     case "archive": return api.archive(id);
+    case "ignore": return api.archive(id, false);
   }
   throw new Error(`no action ${action}`);
 }
@@ -138,6 +139,7 @@ function rowActions(c: Conversation, send: boolean): Action[] {
     { id: "later", title: "To do tomorrow morning", shortcut: "cmd+shift+t", multi: true },
     { id: "waiting", title: "Waiting on them (a To do again in 3 days)", shortcut: "cmd+shift+w", multi: true },
     { id: "archive", title: "Done (archive)", shortcut: "cmd+e", multi: true },
+    ...(c.unread ? [{ id: "ignore", title: "Ignore until the next message", shortcut: "cmd+shift+i", multi: true } as Action] : []),
     { id: "web", title: "Open in Wisp", shortcut: "cmd+o", multi: true },
     { id: "copy", title: "Copy the last message", shortcut: "cmd+c" },
   ];

@@ -10,7 +10,7 @@
 // tile while there is none), the conversation (a badge given in Wisp after its name), its last line, the time,
 // the network's glyph and the unread count or the To do's state; a read
 // line is the glyph, the name, the last line and the time. A cursor (`selected`) the arrows move and a click sets; rows the
-// shell can mark (`mark`) for `m`, `t` and `e` over them all. An account
+// shell can mark (`mark`) for `m`, `t`, `e` and `i` over them all. An account
 // that needs attention is a line at the foot. Replying turns the search row
 // into a text field (`View.input`). Nothing waiting is one calm line.
 import { POPOVER_W, column, keyHint, row, text, type Action, type HexColor, type TagColor, type View, type ViewNode } from "@zcag/pal";
@@ -219,6 +219,7 @@ export function actions(st: PopState): Action[] {
       { id: "todo", title: cur.todo ? "Clear the To do" : "To do", shortcut: "t", multi: true },
       { id: "later", title: "To do tomorrow morning", shortcut: "l", multi: true },
       { id: "archive", title: "Done (archive)", shortcut: "e", multi: true },
+      ...(cur.n ? [{ id: "ignore", title: "Ignore until the next message", shortcut: "i", multi: true }] : []),
     ] as Action[] : []),
     { id: "web", title: cur ? "Open in Wisp" : "Open Wisp", shortcut: "w", multi: true },
     { id: "pal", title: "Open the inbox in pal", shortcut: "p" },

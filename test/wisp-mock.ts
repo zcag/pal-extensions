@@ -229,7 +229,7 @@ export class WispMock {
     if (m === "POST" && p.endsWith("/unread")) { if (!UNREAD_MARK.has(c.channel)) return json({ error: `${c.channel} has no unread mark` }, 501); c.unread = 1; return new Response(null, { status: 204 }); }
     if (m === "POST" && p.endsWith("/todo")) { const b = (body ?? {}) as { until?: string; waiting?: boolean }; c.triage = { state: b.waiting ? "waiting" : "todo", ...(b.until && { until: b.until }) }; return new Response(null, { status: 204 }); }
     if (m === "DELETE" && p.endsWith("/todo")) { c.triage = { state: "inbox" }; return new Response(null, { status: 204 }); }
-    if (m === "POST" && p.endsWith("/archive")) { c.triage = { state: "done" }; c.unread = 0; return new Response(null, { status: 204 }); }
+    if (m === "POST" && p.endsWith("/archive")) { c.triage = { state: "done" }; if (u.searchParams.get("network") !== "0") c.unread = 0; return new Response(null, { status: 204 }); }
     return json({ error: "no such endpoint" }, 404);
   }
 }
