@@ -6,8 +6,8 @@ a conversation to read and answer, Wisp's To do and Done on a key, search
 across every account, and one bar item that counts unread per network.
 
 Wisp is a self-hosted inbox server: it keeps the connections to each network
-and their read state, sorts conversations into its own views (Inbox, Now, To
-do, the Screener) and sections (People, Work, Groups, Feed, Paper), and has an
+and their read state, sorts conversations into its own views (Inbox, Updates,
+To do, All) and sections (People, Work, Groups, Feed, Paper), and has an
 integration API this extension speaks (`/api/v1`, Wisp's `docs/API.md`).
 Nothing is kept here: read, unread, To do and Done are Wisp's, so they match
 its web page and its phone app.
@@ -29,7 +29,8 @@ trusts that CA, as a browser would.
 
 **Inbox** (`wisp-inbox`): one of Wisp's views with every account in it. The
 Inbox (unread, and To dos whose day came) is under Wisp's sections, a due To
-do first; Now, To do, Screener and All are filters. A row is the picture, the
+do first; Updates (what services send: notification mail, alerts,
+newsletters, phone app notifications), To do and All are filters. A row is the picture, the
 title, the last line ("You:" before yours), the unread count in the network's
 colour (`@3` in red when something is meant for you), a To do's state and
 date, and the time. The pane is the latest messages. Enter opens the
@@ -110,7 +111,7 @@ popover, Space previews it, `r` replies in a field, `m` marks read (or
 unread), `t` To do, `l` tomorrow, `e` Done, `w` Wisp, `p` the Inbox palette;
 `m`, `t`, `l`, `e` and `w` run over marked rows.
 
-The states `wisp/unread`, `wisp/for_me`, `wisp/todo`, `wisp/now`,
+The states `wisp/unread`, `wisp/for_me`, `wisp/todo`,
 `wisp/badged` and `wisp/trouble` are published with every render, for a rule or a state of
 your own.
 

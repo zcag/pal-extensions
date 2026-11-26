@@ -39,14 +39,14 @@ export const accounts = (): Account[] => [
 ];
 
 const conv = (o: Partial<Conversation> & Pick<Conversation, "id" | "accountId" | "channel" | "title">): Conversation => ({
-  kind: "direct", lastPreview: "", lastFromMe: false, unread: 0, forMe: 0, counted: true, triage: { state: "inbox" }, split: "people", waitsOnYou: false, screener: false, ...o,
+  kind: "direct", lastPreview: "", lastFromMe: false, unread: 0, forMe: 0, counted: true, triage: { state: "inbox" }, split: "people", inInbox: true, ...o,
 });
 
 export function conversations(): Conversation[] {
   return [
-    conv({ id: ADA, accountId: 1, channel: "whatsapp", title: "Ada Lindqvist", avatar: `/api/v1/conversations/${ADA}/avatar?v=1`, lastMessageAt: iso(4), lastPreview: "Are we still on for tonight?", unread: 2, waitsOnYou: true, badge: BADGE }),
+    conv({ id: ADA, accountId: 1, channel: "whatsapp", title: "Ada Lindqvist", avatar: `/api/v1/conversations/${ADA}/avatar?v=1`, lastMessageAt: iso(4), lastPreview: "Are we still on for tonight?", unread: 2, badge: BADGE }),
     conv({ id: FAMILY, accountId: 1, channel: "whatsapp", kind: "group", title: "Family", lastMessageAt: iso(18), lastPreview: "Mum: Sunday lunch at 1?", unread: 5, split: "groups" }),
-    conv({ id: Q4, accountId: 3, channel: "gmail", title: "Q4 plan", lastMessageAt: iso(42), lastPreview: "Here is the draft for Thursday", unread: 1, split: "work", waitsOnYou: true }),
+    conv({ id: Q4, accountId: 3, channel: "gmail", title: "Q4 plan", lastMessageAt: iso(42), lastPreview: "Here is the draft for Thursday", unread: 1, split: "work" }),
     conv({ id: RELEASES, accountId: 4, channel: "slack", kind: "channel", title: "#releases", lastMessageAt: iso(65), lastPreview: "Grace: @ana can you sign off 2.4?", unread: 3, forMe: 1, counted: false, split: "work" }),
     conv({ id: TOM, accountId: 1, channel: "whatsapp", title: "Tom Becker", lastMessageAt: iso(95), lastPreview: "You: Perfect, see you there", lastFromMe: true }),
     conv({ id: DESIGN, accountId: 4, channel: "slack", kind: "channel", title: "#design", lastMessageAt: iso(110), lastPreview: "Mia: new icons are in Figma", counted: false, split: "work" }),
@@ -141,16 +141,15 @@ export class WispMock {
   reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.ai = { [ADA]: { available: true, summary: { text: SUMMARY, stale: false, state: "ready" } } }; this.making = {}; }
 
   counts(): Counts {
-    const inInbox = (c: Conversation) => c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
+    const inInbox = (c: Conversation) => !c.inUpdates && c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
     const counted = (c: Conversation) => c.counted && this.accounts.find((a) => a.id === c.accountId)!.countUnread;
     return {
       unread: this.convs.filter((c) => c.unread && counted(c) && c.triage.state !== "todo").length,
       forMe: this.convs.filter((c) => (c.forMe ?? 0) > 0).length,
       inbox: this.convs.filter(inInbox).length,
       todo: this.convs.filter((c) => c.triage.state === "todo" || c.triage.state === "waiting").length,
-      now: this.convs.filter((c) => c.waitsOnYou).length,
-      screener: 0,
-      accounts: this.accounts.map((a) => ({ id: a.id, label: a.label, channel: a.channel, counted: a.countUnread, unread: this.convs.filter((c) => c.accountId === a.id && c.unread).length, inbox: 0, todo: 0, now: 0 })),
+      updates: this.convs.filter((c) => c.inUpdates).length,
+      accounts: this.accounts.map((a) => ({ id: a.id, label: a.label, channel: a.channel, counted: a.countUnread, unread: this.convs.filter((c) => c.accountId === a.id && c.unread).length, inbox: 0, todo: 0, updates: 0 })),
       badges: this.convs.filter((c) => c.badge && c.unread).map((c) => ({ key: `person:${c.id}`, personId: c.id, name: c.title.split(" ")[0], names: [c.title.split(" ")[0]], badge: c.badge!, unread: 1, accounts: [{ id: c.accountId, unread: 1 }] })),
     };
   }
@@ -158,10 +157,9 @@ export class WispMock {
   private view(v: string): Conversation[] {
     const due = (c: Conversation) => (c.triage.state === "todo" || c.triage.state === "waiting") && (!c.triage.until || Date.parse(c.triage.until) <= T0);
     const all = [...this.convs].sort((a, b) => Date.parse(b.lastMessageAt ?? "") - Date.parse(a.lastMessageAt ?? ""));
-    if (v === "inbox") return all.filter((c) => c.triage.state !== "done" && (c.triage.state === "inbox" || due(c)));
-    if (v === "now") return all.filter((c) => c.waitsOnYou);
+    if (v === "inbox") return all.filter((c) => !c.inUpdates && c.triage.state !== "done" && (c.triage.state === "inbox" || due(c)));
+    if (v === "updates") return all.filter((c) => c.inUpdates && c.triage.state === "inbox");
     if (v === "todo") return all.filter((c) => c.triage.state === "todo" || c.triage.state === "waiting");
-    if (v === "screener") return [];
     return all;
   }
 

@@ -1,7 +1,7 @@
 // Wisp (github.com/zcag/wisp), the owner's self-hosted inbox for WhatsApp,
 // Gmail, Slack, Telegram, SMS and more, through its integration API
 // (api.ts). Six palettes and a bar item over one data layer (data.ts):
-// Inbox lists a Wisp view (Inbox, Now, To do, Screener, All) with every
+// Inbox lists a Wisp view (Inbox, Updates, To do, All) with every
 // account's conversations in one list; Conversations is every recent one,
 // reached by name from pal's root; Conversation is a view of one (chat.ts)
 // to read and answer, with Wisp's AI summary and suggested reply; New
@@ -214,17 +214,15 @@ const pickHint = (id: string): Effect | void => (["hint:url", "hint:token", "hin
 
 const VIEWS = [
   { id: "inbox", title: "Inbox" },
-  { id: "now", title: "Now" },
+  { id: "updates", title: "Updates" },
   { id: "todo", title: "To do" },
-  { id: "screener", title: "Screener" },
   { id: "all", title: "All" },
 ] as const;
 type ViewId = (typeof VIEWS)[number]["id"];
 const EMPTY: Record<ViewId, [string, string]> = {
   inbox: ["Inbox zero", "Nothing unread and no To do due"],
-  now: ["Nothing waits on you", "No conversation waits on your reply"],
+  updates: ["No updates", "What services send lands here"],
   todo: ["No To dos", "cmd+t on a conversation makes it one"],
-  screener: ["The Screener is empty", "No first-time sender waits to be let in"],
   all: ["No conversations", "Wisp has none yet"],
 };
 
@@ -408,7 +406,7 @@ async function load(o: Open, older = false) {
 
 async function state_(o: Open, compact?: boolean): Promise<ChatState> {
   const accs = await accountMap();
-  const c = o.c ?? ({ id: o.id, accountId: 0, channel: "", kind: "direct", title: "Conversation", lastPreview: "", lastFromMe: false, unread: 0, counted: true, triage: { state: "inbox" }, waitsOnYou: false, screener: false } as Conversation);
+  const c = o.c ?? ({ id: o.id, accountId: 0, channel: "", kind: "direct", title: "Conversation", lastPreview: "", lastFromMe: false, unread: 0, counted: true, triage: { state: "inbox" }, inInbox: true } as Conversation);
   return {
     c, account: accountLabel(accs, c), network: net(c.channel), messages: o.messages, images: o.images, senders: o.senders, avatar: o.avatar,
     more: !!o.next, canSend: !!o.c && canSend(accs, c), canUnread: UNREAD_MARK.has(c.channel), now: now(), compact, problem: o.problem,
@@ -625,14 +623,13 @@ async function fetchBar(refresh: boolean) {
   }
 }
 
-/** The facts the manifest's rules and anyone's states read: `wisp/unread`, `wisp/for_me`, `wisp/todo`, `wisp/now`, `wisp/badged`, `wisp/trouble`. */
+/** The facts the manifest's rules and anyone's states read: `wisp/unread`, `wisp/for_me`, `wisp/todo`, `wisp/badged`, `wisp/trouble`. */
 function facts(): Record<string, number> {
   const c = last.counts;
   return {
     unread: c?.unread ?? 0,
     for_me: c?.forMe ?? last.rows.filter(forMe).length,
     todo: last.rows.filter((r) => isDue(r)).length,
-    now: c?.now ?? 0,
     badged: (c?.badges ?? []).reduce((n, b) => n + b.unread, 0),
     trouble: last.accs.filter((a) => !healthy(a)).length,
   };
@@ -670,7 +667,7 @@ async function renderBar(ctx?: BarCtx): Promise<BarItem> {
   if (ctx?.reason === "wake" || ctx?.reason === "network") live.restart();
   live.start();
   try { await fetchBar(ctx?.reason === "every" || ctx?.reason === "wake" || ctx?.reason === "update" || ctx?.reason === "cli"); } catch (e) {
-    if (e instanceof NotSetUp) return { hidden: true, states: { unread: null, for_me: null, todo: null, now: null, badged: null, trouble: null } };
+    if (e instanceof NotSetUp) return { hidden: true, states: { unread: null, for_me: null, todo: null, badged: null, trouble: null } };
   }
   const states = facts();
   for (const [k, v] of Object.entries(states)) state.set(k, v, EXT).catch(() => {});

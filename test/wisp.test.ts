@@ -129,7 +129,11 @@ describe("wisp", () => {
     expect(tags(rows[0])).toEqual(["to do"]);
     expect(rows[7].args).toBeUndefined();
     expect((await host.list(X, "inbox", "", { filter: "todo" })).map((r) => [r.id, tags(r)[0]])).toEqual([[String(GRACE), "to do"], [String(LEASE), expect.stringMatching(/^\w{3} \d+ \w{3} \d\d:\d\d$/)]]);
-    expect((await host.list(X, "inbox", "", { filter: "screener" }))[0].name).toBe("The Screener is empty");
+    expect((await host.list(X, "inbox", "", { filter: "updates" }))[0].name).toBe("No updates");
+    const kargo = mock.convs.find((c) => c.id === KARGO)!;
+    kargo.inUpdates = true;
+    expect((await host.list(X, "inbox", "", { filter: "updates", refresh: true })).map((r) => r.id)).toEqual([String(KARGO)]);
+    kargo.inUpdates = false;
     const d = await host.detail(X, "inbox", String(Q4));
     expect(d).toMatchObject({ caption: "Gmail · Work", title: "Q4 plan", chips: [{ text: "1 message unread" }] });
     expect(d.markdown).toContain("**Lin Park**");
@@ -235,7 +239,7 @@ describe("wisp", () => {
     expect(item.background).toBeUndefined();
     expect(item.segments!.map((s) => [s.id, s.text, s.color])).toEqual([["for_me", "1", "red"], ["badge:person:101", "1", undefined], ["whatsapp", "1", undefined], ["gmail", "1", undefined], ["sms", "1", undefined], ["todo", "1", undefined]]);
     expect(item.segments![1].tooltip).toBe("WhatsApp: 1 unread from Ada");
-    expect(item.states).toEqual({ unread: 4, for_me: 1, todo: 1, now: 2, badged: 1, trouble: 1 });
+    expect(item.states).toEqual({ unread: 4, for_me: 1, todo: 1, badged: 1, trouble: 1 });
     const icons = Object.fromEntries(item.segments!.map((s) => [s.id, s.icon]));
     expect(icons.gmail).toEqual({ image: expect.stringMatching(/^data:image\/svg\+xml;utf8,.*%23000000/), template: true });
     expect(typeof icons.sms).toBe("string");

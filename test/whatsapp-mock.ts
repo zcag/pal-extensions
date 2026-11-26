@@ -15,7 +15,7 @@ export const PHONE = { mara: "905551234567", tomas: "905559876543", ola: "905551
 const LINA_LID = "301122334455667@lid";
 
 const conv = (o: Partial<Conversation> & Pick<Conversation, "id" | "title">): Conversation => ({
-  accountId: 1, channel: "whatsapp", kind: "direct", lastPreview: "", lastFromMe: false, unread: 0, forMe: 0, counted: true, triage: { state: "inbox" }, split: "people", waitsOnYou: false, screener: false, ...o,
+  accountId: 1, channel: "whatsapp", kind: "direct", lastPreview: "", lastFromMe: false, unread: 0, forMe: 0, counted: true, triage: { state: "inbox" }, split: "people", inInbox: true, ...o,
 });
 
 export const chats = (): Conversation[] => [

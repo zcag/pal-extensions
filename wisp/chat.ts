@@ -73,7 +73,6 @@ function header(st: ChatState): ViewNode[] {
   if (isTodo(c)) badges.push({ type: "badge", key: "todo", text: c.triage.state === "waiting" ? `Waiting${c.triage.until ? ` · ${until(c.triage.until, st.now)}` : ""}` : c.triage.until && Date.parse(c.triage.until) > st.now ? `To do · ${until(c.triage.until, st.now)}` : "To do", color: "amber" });
   if (c.triage.state === "done") badges.push({ type: "badge", key: "done", text: "Done", color: "grey" });
   if (c.unread) badges.push({ type: "badge", key: "unread", text: `${c.unread} unread`, color: st.network.color });
-  if (c.screener) badges.push({ type: "badge", key: "screener", text: "In the Screener", color: "violet" });
   const meta = [st.network.name, st.account !== st.network.name ? st.account : undefined, c.kind === "direct" ? undefined : c.kind].filter(Boolean).join(" · ");
   return [
     row([
