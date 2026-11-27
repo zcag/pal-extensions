@@ -244,10 +244,6 @@
       "description": "Unread conversations, the number on Wisp's badge",
       "kind": "number"
     },
-    "for_me": {
-      "description": "Unread conversations with something meant for you: a mention, a reply in a thread you follow",
-      "kind": "number"
-    },
     "todo": {
       "description": "To dos that are due",
       "kind": "number"
@@ -264,7 +260,7 @@
   "bar": {
     "inbox": {
       "title": "Inbox",
-      "description": "Unread per network as each network's mark and count in the bar's own ink (or on a faint capsule, in their colours, or the font's glyphs; per network, per account, or one count after Wisp's glyph), a red @ count while something is meant for you, To dos that are due; a click on a network opens the popover on its tab, which is every account's inbox, unread first, with a chip per network: open a conversation, reply, mark read, To do or done without leaving it.",
+      "description": "Unread per network as each network's mark and count in the bar's own ink (or on a faint capsule, in their colours, or the font's glyphs; per network, per account, or one count after Wisp's glyph), To dos that are due; a click on a network opens the popover on its tab, which is every account's inbox, unread first, with a chip per network: open a conversation, reply, mark read, To do or done without leaving it.",
       "refresh": {
         "every": 120,
         "on": [
@@ -313,28 +309,6 @@
               }
             ],
             "tooltip": "WhatsApp 2, Gmail 1, SMS 1 · 1 To do due"
-          }
-        },
-        "mention": {
-          "title": "A mention waits",
-          "item": {
-            "segments": [
-              {
-                "id": "for_me",
-                "icon": "󰁥",
-                "text": "1",
-                "color": "red",
-                "tooltip": "1 conversation with something meant for you"
-              },
-              {
-                "id": "slack",
-                "icon": "󰒱",
-                "text": "3",
-                "color": "violet",
-                "tooltip": "Slack: 3 unread"
-              }
-            ],
-            "tooltip": "Slack 3\n#releases: Grace: @ana can you sign off 2.4?"
           }
         },
         "quiet": {
@@ -508,7 +482,7 @@
       "A conversation to read and answer inside pal: messages by day, photos inline, reactions, a field that sends on Enter, new messages as they arrive",
       "Wisp's AI in the conversation: its summary on top, a suggested reply in the field on a key, a voice message's words; reply to one message or react to it",
       "To do, To do tomorrow, Waiting on them, Done and read or unread on a key, over many conversations at once",
-      "One bar item: each network's mark and unread count in the bar's own ink, a red @ for mentions meant for you, a count under their own badge for the people you gave one in Wisp, To dos that are due; a click on a network opens its tab",
+      "One bar item: each network's mark and unread count in the bar's own ink, a count under their own badge for the people you gave one in Wisp, To dos that are due; a click on a network opens its tab",
       "Its popover is the whole inbox, unread first, with a chip per network: open, preview, reply, mark read, To do or done without opening anything",
       "Wisp's search across every account, with from:, in:, is:unread and dates",
       "Each account's state, the ones that need attention first, on the strip's popover and in Wisp Accounts",
@@ -542,7 +516,7 @@
       },
       {
         "file": "bar-menubar.png",
-        "caption": "On the menu bar: an @ count for mentions meant for you, each network's glyph with its unread count, the To dos that are due",
+        "caption": "On the menu bar: each network's glyph with its unread count, the To dos that are due",
         "kind": "bar"
       },
       {

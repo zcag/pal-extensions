@@ -39,7 +39,7 @@ export const accounts = (): Account[] => [
 ];
 
 const conv = (o: Partial<Conversation> & Pick<Conversation, "id" | "accountId" | "channel" | "title">): Conversation => ({
-  kind: "direct", lastPreview: "", lastFromMe: false, unread: 0, forMe: 0, counted: true, triage: { state: "inbox" }, split: "people", inInbox: true, ...o,
+  kind: "direct", lastPreview: "", lastFromMe: false, unread: 0, counted: true, triage: { state: "inbox" }, split: "people", inInbox: true, ...o,
 });
 
 export function conversations(): Conversation[] {
@@ -47,7 +47,7 @@ export function conversations(): Conversation[] {
     conv({ id: ADA, accountId: 1, channel: "whatsapp", title: "Ada Lindqvist", avatar: `/api/v1/conversations/${ADA}/avatar?v=1`, lastMessageAt: iso(4), lastPreview: "Are we still on for tonight?", unread: 2, badge: BADGE }),
     conv({ id: FAMILY, accountId: 1, channel: "whatsapp", kind: "group", title: "Family", lastMessageAt: iso(18), lastPreview: "Mum: Sunday lunch at 1?", unread: 5, split: "groups" }),
     conv({ id: Q4, accountId: 3, channel: "gmail", title: "Q4 plan", lastMessageAt: iso(42), lastPreview: "Here is the draft for Thursday", unread: 1, split: "work" }),
-    conv({ id: RELEASES, accountId: 4, channel: "slack", kind: "channel", title: "#releases", lastMessageAt: iso(65), lastPreview: "Grace: @ana can you sign off 2.4?", unread: 3, forMe: 1, counted: false, split: "work" }),
+    conv({ id: RELEASES, accountId: 4, channel: "slack", kind: "channel", title: "#releases", lastMessageAt: iso(65), lastPreview: "Grace: @ana can you sign off 2.4?", unread: 3, counted: false, split: "work" }),
     conv({ id: TOM, accountId: 1, channel: "whatsapp", title: "Tom Becker", lastMessageAt: iso(95), lastPreview: "You: Perfect, see you there", lastFromMe: true }),
     conv({ id: DESIGN, accountId: 4, channel: "slack", kind: "channel", title: "#design", lastMessageAt: iso(110), lastPreview: "Mia: new icons are in Figma", counted: false, split: "work" }),
     conv({ id: KARGO, accountId: 5, channel: "sms", title: "KARGO", lastMessageAt: iso(130), lastPreview: "Your parcel is out for delivery", unread: 1, split: "paper" }),
@@ -145,7 +145,6 @@ export class WispMock {
     const counted = (c: Conversation) => c.counted && this.accounts.find((a) => a.id === c.accountId)!.countUnread;
     return {
       unread: this.convs.filter((c) => c.unread && counted(c) && c.triage.state !== "todo").length,
-      forMe: this.convs.filter((c) => (c.forMe ?? 0) > 0).length,
       inbox: this.convs.filter(inInbox).length,
       todo: this.convs.filter((c) => c.triage.state === "todo" || c.triage.state === "waiting").length,
       accounts: this.accounts.map((a) => ({ id: a.id, label: a.label, channel: a.channel, counted: a.countUnread, unread: this.convs.filter((c) => c.accountId === a.id && c.unread).length, inbox: 0, todo: 0 })),
@@ -221,7 +220,7 @@ export class WispMock {
       Object.assign(c, { lastPreview: `You: ${sent.text}`, lastFromMe: true, unread: 0 });
       return json({ message: sent });
     }
-    if (m === "POST" && p.endsWith("/read")) { c.unread = 0; c.forMe = 0; return new Response(null, { status: 204 }); }
+    if (m === "POST" && p.endsWith("/read")) { c.unread = 0; return new Response(null, { status: 204 }); }
     if (m === "POST" && p.endsWith("/unread")) { if (!UNREAD_MARK.has(c.channel)) return json({ error: `${c.channel} has no unread mark` }, 501); c.unread = 1; return new Response(null, { status: 204 }); }
     if (m === "POST" && p.endsWith("/todo")) { const b = (body ?? {}) as { until?: string; waiting?: boolean }; c.triage = { state: b.waiting ? "waiting" : "todo", ...(b.until && { until: b.until }) }; return new Response(null, { status: 204 }); }
     if (m === "DELETE" && p.endsWith("/todo")) { c.triage = { state: "inbox" }; return new Response(null, { status: 204 }); }

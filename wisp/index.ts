@@ -15,7 +15,7 @@ import { bar, errorMessage, failed, hint, mdEscape, now, preview, settings, stat
 import * as api from "./api.ts";
 import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures, log, picture, webUrl, type AI, type Account, type Conversation, type Counts, type Message, type Person, type Split } from "./api.ts";
 import { render as renderChat, type ChatState } from "./chat.ts";
-import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forMe, forgetNetworks, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
+import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
 import * as live from "./live.ts";
 import { actions as popActions, avatarColor, current, initial, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
 
@@ -122,7 +122,7 @@ const initialIcon = (name: string) => {
 
 function accessories(c: Conversation): Accessory[] {
   const a: Accessory[] = [];
-  if (c.unread) a.push({ tag: forMe(c) ? `@${c.unread}` : String(c.unread), color: forMe(c) ? "red" : net(c.channel).color });
+  if (c.unread) a.push({ tag: String(c.unread), color: net(c.channel).color });
   else if (c.triage.state === "waiting") a.push({ tag: c.triage.until ? `waiting · ${until(c.triage.until)}` : "waiting", color: "amber" });
   else if (isTodo(c)) a.push({ tag: c.triage.until && !isDue(c) ? until(c.triage.until) : "to do", color: "amber" });
   if (c.lastMessageAt) a.push({ date: c.lastMessageAt });
@@ -446,7 +446,7 @@ async function conversationView(ctx?: Ctx, fresh = true): Promise<View> {
     const target = o;
     api.markRead(id).then(async () => {
       changed();
-      if (target.c) target.c = { ...target.c, unread: 0, forMe: 0 };
+      if (target.c) target.c = { ...target.c, unread: 0 };
       await redrawOpen(id);
     }).catch((e) => log(`read on open ${id}: ${errorMessage(e)}`));
   }
@@ -592,7 +592,7 @@ async function popRows(cs: Conversation[]): Promise<PopRow[]> {
   return Promise.all(cs.map(async (c): Promise<PopRow> => {
     const n = net(c.channel);
     return {
-      id: c.id, title: c.title, line: lastLine(c), time: short(c.lastMessageAt), n: c.unread, forMe: forMe(c), channel: c.channel, glyph: n.glyph, color: n.color,
+      id: c.id, title: c.title, line: lastLine(c), time: short(c.lastMessageAt), n: c.unread, channel: c.channel, glyph: n.glyph, color: n.color,
       group: isGroup(c), avatar: await picture(c.avatar), ...(c.badge && { badge: badgeMark(c.badge).image }),
       ...(isTodo(c) && !c.unread && { todo: c.triage.state === "waiting" ? "waiting" : "to do" }),
     };
@@ -621,12 +621,11 @@ async function fetchBar(refresh: boolean) {
   }
 }
 
-/** The facts the manifest's rules and anyone's states read: `wisp/unread`, `wisp/for_me`, `wisp/todo`, `wisp/badged`, `wisp/trouble`. */
+/** The facts the manifest's rules and anyone's states read: `wisp/unread`, `wisp/todo`, `wisp/badged`, `wisp/trouble`. */
 function facts(): Record<string, number> {
   const c = last.counts;
   return {
     unread: c?.unread ?? 0,
-    for_me: c?.forMe ?? last.rows.filter(forMe).length,
     todo: last.rows.filter((r) => isDue(r)).length,
     badged: (c?.badges ?? []).reduce((n, b) => n + b.unread, 0),
     trouble: last.accs.filter((a) => !healthy(a)).length,
@@ -636,9 +635,8 @@ function facts(): Record<string, number> {
 export function strip(c: Counts | undefined, rows: Conversation[], s: BarSettings): Pick<BarItem, "segments" | "tooltip" | "background"> {
   if (!c) return {};
   const look = s.look ?? "mono", capsule = look === "capsule", inked = look === "mono" || capsule;
-  const due = rows.filter((r) => isDue(r)).length, mine = c.forMe ?? 0;
+  const due = rows.filter((r) => isDue(r)).length;
   const segments: NonNullable<BarItem["segments"]> = [];
-  if (mine) segments.push({ id: "for_me", icon: GLYPH.at, text: String(mine), color: "red", tooltip: `${plural(mine, "conversation")} with something meant for you` });
   // A badged person's unread is theirs alone: under their network's logo with the badge on it, and out of that network's count.
   const badges = (c.badges ?? []).filter((b) => b.unread > 0).slice(0, 8 - segments.length - (due ? 1 : 0));
   const taken = new Map<number, number>();
@@ -655,7 +653,7 @@ export function strip(c: Counts | undefined, rows: Conversation[], s: BarSetting
   })));
   if (due) segments.push({ id: "todo", icon: GLYPH.todo, text: String(due), ...(!inked && { color: "amber" as const }), tooltip: `${plural(due, "To do")} due` });
   const lead = rows.filter((r) => r.unread).slice(0, 3).map((r) => `${r.title}: ${truncate(lastLine(r), 60)}`);
-  const words = [mine ? `${mine} for you` : "", badges.map((b) => `${b.name} ${b.unread}`).join(", "), gs.map((g) => `${g.title} ${g.unread}`).join(", "), due ? `${plural(due, "To do")} due` : ""].filter(Boolean);
+  const words = [badges.map((b) => `${b.name} ${b.unread}`).join(", "), gs.map((g) => `${g.title} ${g.unread}`).join(", "), due ? `${plural(due, "To do")} due` : ""].filter(Boolean);
   return { segments, ...(capsule && segments.length && { background: "subtle" }), tooltip: [words.join(" · ") || "Nothing unread", ...lead].join("\n") };
 }
 
@@ -665,7 +663,7 @@ async function renderBar(ctx?: BarCtx): Promise<BarItem> {
   if (ctx?.reason === "wake" || ctx?.reason === "network") live.restart();
   live.start();
   try { await fetchBar(ctx?.reason === "every" || ctx?.reason === "wake" || ctx?.reason === "update" || ctx?.reason === "cli"); } catch (e) {
-    if (e instanceof NotSetUp) return { hidden: true, states: { unread: null, for_me: null, todo: null, badged: null, trouble: null } };
+    if (e instanceof NotSetUp) return { hidden: true, states: { unread: null, todo: null, badged: null, trouble: null } };
   }
   const states = facts();
   for (const [k, v] of Object.entries(states)) state.set(k, v, EXT).catch(() => {});
@@ -688,11 +686,11 @@ async function popAction(action: string, ctx?: BarCtx): Promise<Effect> {
   if (action === "more-tabs" || action === "fewer-tabs") { allTabs = action === "more-tabs"; return redrawPop(); }
   if (action === "all-read") { allRead = true; return redrawPop(); }
   if (action.startsWith("account:")) return { open: accountUrl(Number(action.slice(8))) };
-  // A click on a network's count opens the popover on its tab (a per-account count on its network's); the @, a badge's and the To do counts on All.
+  // A click on a network's count opens the popover on its tab (a per-account count on its network's); a badge's and the To do counts on All.
   if (action.startsWith("segment:")) {
     const id = action.slice(8);
     const account = /^a\d+$/.test(id) ? last.counts?.accounts.find((a) => `a${a.id}` === id)?.channel : undefined;
-    tab = account ?? (id === "for_me" || id === "todo" || id === "all" || id.startsWith("badge:") ? "all" : id);
+    tab = account ?? (id === "todo" || id === "all" || id.startsWith("badge:") ? "all" : id);
     cursor = undefined; allRead = false;
     return redrawPop();
   }

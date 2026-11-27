@@ -22,18 +22,18 @@ const ids = (v: View) => v.actions.filter((a) => !a.hidden).map((a) => a.id);
 const tags = (i: Item) => (i.accessories ?? []).flatMap((a) => ("tag" in a ? [a.tag] : []));
 
 describe("wisp views", () => {
-  const row = (o: Partial<PopRow> & Pick<PopRow, "id" | "title">): PopRow => ({ line: "hi", time: "10:00", n: 1, forMe: false, channel: "whatsapp", glyph: "x", color: "green", group: false, ...o });
+  const row = (o: Partial<PopRow> & Pick<PopRow, "id" | "title">): PopRow => ({ line: "hi", time: "10:00", n: 1, channel: "whatsapp", glyph: "x", color: "green", group: false, ...o });
   const read = Array.from({ length: 6 }, (_, i) => row({ id: 11 + i, title: `R${i}`, n: 0 }));
-  const rows = [row({ id: 1, title: "Ada" }), row({ id: 2, title: "Q4", channel: "gmail", color: "red", forMe: true }), row({ id: 3, title: "Grace", n: 0, todo: "to do", channel: "gmail" }), ...read];
+  const rows = [row({ id: 1, title: "Ada" }), row({ id: 2, title: "Q4", channel: "gmail", color: "red" }), row({ id: 3, title: "Grace", n: 0, todo: "to do", channel: "gmail" }), ...read];
   const pop = (o: Partial<PopState> = {}): View => checkView(renderPopover({ rows, tabs: [{ id: "whatsapp", title: "WhatsApp", glyph: "w", color: "green", n: 1 }, { id: "gmail", title: "Gmail", glyph: "g", color: "red", n: 2 }], tab: "all", later: 0, trouble: [], ...o }));
 
-  test("popover: one row of chips, Unread (for you first) then To do then the first read lines, the keys by the cursor's row, a tab narrowing the rows, the reply field, inbox zero", () => {
+  test("popover: one row of chips, Unread then To do then the first read lines, the keys by the cursor's row, a tab narrowing the rows, the reply field, inbox zero", () => {
     const v = pop();
     expect(texts(v)).toEqual(expect.arrayContaining(["All", "Unread", "To do", "Read", "2 more", "Show all"]));
-    expect(visible({ rows, tab: "all" }).map((r) => r.id)).toEqual([2, 1, 3, 11, 12, 13, 14]);
+    expect(visible({ rows, tab: "all" }).map((r) => r.id)).toEqual([1, 2, 3, 11, 12, 13, 14]);
     expect(visible({ rows, tab: "all", allRead: true })).toHaveLength(9);
     expect(texts(pop({ allRead: true }))).not.toContain("2 more");
-    expect(v.title).toBe("2 unread · 1 for you · 1 to do");
+    expect(v.title).toBe("2 unread · 1 to do");
     expect(ids(v)).toEqual(["open", "preview", "reply", "read", "todo", "later", "archive", "ignore", "web", "pal", "all-read"]);
     expect(pop({ cursor: 3 }).actions.find((a) => a.id === "todo")!.title).toBe("Clear the To do");
     expect(ids(pop({ cursor: 3 }))).toEqual(expect.arrayContaining(["unread"]));
@@ -125,7 +125,7 @@ describe("wisp", () => {
     expect(mock.calls.find((c) => c.path === `/api/v1/conversations/${ADA}/avatar`)!.query).toBe("?v=1&size=64");
     expect(tags(ada)).toEqual(["2"]);
     expect(tags(rows[2])).toEqual([]);
-    expect(tags(rows[4])).toEqual(["@3"]);
+    expect(tags(rows[4])).toEqual(["3"]);
     expect(tags(rows[0])).toEqual(["to do"]);
     expect(rows[7].args).toBeUndefined();
     expect((await host.list(X, "inbox", "", { filter: "todo" })).map((r) => [r.id, tags(r)[0]])).toEqual([[String(GRACE), "to do"], [String(LEASE), expect.stringMatching(/^\w{3} \d+ \w{3} \d\d:\d\d$/)]]);
@@ -227,46 +227,44 @@ describe("wisp", () => {
     expect(await host.pick(X, "accounts", "4")).toEqual({ open: `${mock.url}/accounts/4` });
   });
 
-  test("bar: a mark and count per network in the bar's ink (on a capsule, in colour, as glyphs; per account, one count), the due To do, a badged person's own count after the @ (their network's logo with the badge on it, out of the network's count), the facts; a click on a network opens its tab; the popover's keys; the stream redraws it", async () => {
+  test("bar: a mark and count per network in the bar's ink (on a capsule, in colour, as glyphs; per account, one count), the due To do, a badged person's own count (their network's logo with the badge on it, out of the network's count), the facts; a click on a network opens its tab; the popover's keys; the stream redraws it", async () => {
     mock.reset();
     const item = await host.render(X, "inbox", { reason: "every" });
-    // Mono: every count in the bar's ink but the @, a filled mark as a template the bar inks, a line drawing's place taken by the font's solid glyph; no band.
+    // Mono: every count in the bar's ink, a filled mark as a template the bar inks, a line drawing's place taken by the font's solid glyph; no band.
     expect(item.background).toBeUndefined();
-    expect(item.segments!.map((s) => [s.id, s.text, s.color])).toEqual([["for_me", "1", "red"], ["badge:person:101", "1", undefined], ["whatsapp", "1", undefined], ["gmail", "1", undefined], ["sms", "1", undefined], ["todo", "1", undefined]]);
-    expect(item.segments![1].tooltip).toBe("WhatsApp: 1 unread from Ada");
-    expect(item.states).toEqual({ unread: 4, for_me: 1, todo: 1, badged: 1, trouble: 1 });
+    expect(item.segments!.map((s) => [s.id, s.text, s.color])).toEqual([["badge:person:101", "1", undefined], ["whatsapp", "1", undefined], ["gmail", "1", undefined], ["sms", "1", undefined], ["todo", "1", undefined]]);
+    expect(item.segments![0].tooltip).toBe("WhatsApp: 1 unread from Ada");
+    expect(item.states).toEqual({ unread: 4, todo: 1, badged: 1, trouble: 1 });
     const icons = Object.fromEntries(item.segments!.map((s) => [s.id, s.icon]));
     expect(icons.gmail).toEqual({ image: expect.stringMatching(/^data:image\/svg\+xml;utf8,.*%23000000/), template: true });
     expect(typeof icons.sms).toBe("string");
-    expect(typeof icons.for_me).toBe("string");
     // Ada's count: WhatsApp's mark with her badge on its corner, one template; out of WhatsApp's count above.
     expect(icons["badge:person:101"]).toEqual({ image: expect.stringMatching(/mask.*%23000000.*%23000000/), template: true });
     expect((await host.render(X, "inbox", { reason: "every", settings: { look: "capsule" } })).background).toBe("subtle");
     // Colour: the marks in their brand colours (a near-black one inks), the counts too, no band; glyphs: the font's marks.
     const colour = await host.render(X, "inbox", { reason: "every", settings: { look: "colour" } });
     expect(colour.background).toBeUndefined();
-    expect(colour.segments!.map((s) => [s.id, s.color])).toEqual([["for_me", "red"], ["badge:person:101", undefined], ["whatsapp", "green"], ["gmail", "red"], ["sms", "teal"], ["todo", "amber"]]);
+    expect(colour.segments!.map((s) => [s.id, s.color])).toEqual([["badge:person:101", undefined], ["whatsapp", "green"], ["gmail", "red"], ["sms", "teal"], ["todo", "amber"]]);
     expect(Object.fromEntries(colour.segments!.map((s) => [s.id, s.icon])).gmail).toEqual({ image: expect.stringMatching(/%23EA4335/) });
     expect(Object.fromEntries(colour.segments!.map((s) => [s.id, s.icon]))["badge:person:101"]).toEqual({ image: expect.stringMatching(/%2325D366.*%23d6409f/) });
     const glyphs = await host.render(X, "inbox", { reason: "every", settings: { look: "glyphs" } });
     expect(glyphs.segments!.every((s) => typeof s.icon === "string" || s.id.startsWith("badge:"))).toBe(true);
-    // A click on a segment is `segment:<id>`: the popover on that network's tab (a per-account count on its network's), the @ on All.
+    // A click on a segment is `segment:<id>`: the popover on that network's tab (a per-account count on its network's), a badge's on All.
     const onGmail = (await host.barAction(X, "inbox", "segment:gmail", ctx)).view as View;
     expect(texts(onGmail)).toContain("Q4 plan");
     expect(texts(onGmail)).not.toContain("Ada Lindqvist");
     expect(texts((await host.barAction(X, "inbox", "segment:a1", ctx)).view as View)).toContain("Ada Lindqvist");
-    expect(texts((await host.barAction(X, "inbox", "segment:for_me", ctx)).view as View)).toEqual(expect.arrayContaining(["Ada Lindqvist", "Q4 plan"]));
     const onBadge = (await host.barAction(X, "inbox", "segment:badge:person:101", ctx)).view as View;
     expect(texts(onBadge)).toEqual(expect.arrayContaining(["Ada Lindqvist", "Q4 plan"]));
     expect(JSON.stringify(onBadge).match(/"key":"badge"/g)).toHaveLength(1);
     // The networks' glyphs stand for Wisp's: its own leads only one count.
     expect(item.icon).toBeUndefined();
     expect(item.empty!.icon).toBeDefined();
-    expect(item.tooltip!.split("\n")[0]).toBe("1 for you · Ada 1 · WhatsApp 1, Gmail 1, SMS 1 · 1 To do due");
+    expect(item.tooltip!.split("\n")[0]).toBe("Ada 1 · WhatsApp 1, Gmail 1, SMS 1 · 1 To do due");
     const per = await host.render(X, "inbox", { reason: "every", settings: { split: "account", uncounted: true } });
-    expect(per.segments!.map((s) => [s.id, s.text])).toEqual([["for_me", "1"], ["badge:person:101", "1"], ["a1", "1"], ["a3", "1"], ["a4", "1"], ["a5", "1"], ["todo", "1"]]);
+    expect(per.segments!.map((s) => [s.id, s.text])).toEqual([["badge:person:101", "1"], ["a1", "1"], ["a3", "1"], ["a4", "1"], ["a5", "1"], ["todo", "1"]]);
     const one = await host.render(X, "inbox", { reason: "every", settings: { split: "total" } });
-    expect(one.segments!.map((s) => [s.id, s.text, s.icon])).toEqual([["for_me", "1", expect.any(String)], ["badge:person:101", "1", expect.anything()], ["all", "3", undefined], ["todo", "1", expect.any(String)]]);
+    expect(one.segments!.map((s) => [s.id, s.text, s.icon])).toEqual([["badge:person:101", "1", expect.anything()], ["all", "3", undefined], ["todo", "1", expect.any(String)]]);
     expect(one.icon).toBeDefined();
     await host.render(X, "inbox", { reason: "every", settings: {} });
     // The popover: a tab to WhatsApp, its unread first (Ada, then Family before the read Tom), mark read (Family stays, read), the reply field and a send.

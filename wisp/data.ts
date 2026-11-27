@@ -11,7 +11,7 @@ import type { Account, AccountCounts, Badge, Channel, Conversation, Counts, Mess
 export const GLYPH = {
   wisp: "\u{f0687}", whatsapp: "\u{f05a3}", gmail: "\u{f02ab}", imap: "\u{f01ee}", slack: "\u{f04b1}", telegram: "\u{f2c6}",
   sms: "\u{f0369}", instagram: "\u{f02fe}", linkedin: "\u{f033b}", x: "\u{f0544}", phone: "\u{f011c}", other: "\u{f0361}",
-  todo: "\u{f014e}", waiting: "\u{f0b56}", at: "\u{f0065}", search: "\u{f0349}", alert: "\u{f0028}", read: "\u{f012d}", unread: "\u{f0b92}",
+  todo: "\u{f014e}", waiting: "\u{f0b56}", search: "\u{f0349}", alert: "\u{f0028}", read: "\u{f012d}", unread: "\u{f0b92}",
   archive: "\u{f003c}", reply: "\u{f045a}", web: "\u{f03cc}", copy: "\u{f018f}", image: "\u{f02e9}", file: "\u{f0219}", voice: "\u{f036c}", clip: "\u{f03e2}",
   group: "\u{f000e}", github: "\u{f02a4}", summary: "\u{f0ea6}", person: "\u{f0004}", compose: "\u{f0653}",
 } as const;
@@ -172,7 +172,6 @@ export const accountOf = (c: Counts | undefined, id: number): AccountCounts | un
 export const isTodo = (c: Conversation) => c.triage.state === "todo" || c.triage.state === "waiting";
 /** A To do whose day has come (or with none): what the Inbox view lists among the unread. */
 export const isDue = (c: Conversation, at = now()) => isTodo(c) && (!c.triage.until || Date.parse(c.triage.until) <= at);
-export const forMe = (c: Conversation) => (c.forMe ?? 0) > 0;
 export const isGroup = (c: Conversation) => c.kind !== "direct";
 
 /** The section a conversation is listed under: a due To do first, then Wisp's splits. */

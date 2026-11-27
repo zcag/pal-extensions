@@ -31,7 +31,7 @@ trusts that CA, as a browser would.
 Inbox (unread, and To dos whose day came) is under Wisp's sections, a due To
 do first; To do and All are filters. A row is the picture, the
 title, the last line ("You:" before yours), the unread count in the network's
-colour (`@3` in red when something is meant for you), a To do's state and
+colour, a To do's state and
 date, and the time. The pane is the latest messages. Enter opens the
 conversation; Tab types a message that `cmd+shift+r` sends. `cmd+enter` marks
 read (unread on a read one, where the network keeps an unread mark: Gmail,
@@ -80,18 +80,16 @@ first. Enter opens the account in Wisp.
 ## The bar item
 
 **Inbox** (`wisp/inbox`): a run per network with something unread, its mark and
-the count in the bar's own ink, an `@` count in red for
-conversations with something meant for you (a mention, a reply in a thread you
-follow, even where the conversation is set to Don't count), and the To dos
+the count in the bar's own ink, and the To dos
 that are due. A person you gave a badge in Wisp (on their page) has their own
-count after the `@`, under their network's logo with the badge on its corner (the badge alone when they wrote on several), and that count leaves the network's own: one per person, or one for them
+count, under their network's logo with the badge on its corner (the badge alone when they wrote on several), and that count leaves the network's own: one per person, or one for them
 all, as Wisp's Settings › Notifications › Badges says. It counts even where
 the account or the conversation does not count unread. The names, brand colours and logos come from Wisp
 (`/api/v1/networks`: each connector's brand mark, or Wisp's line drawing), so
 a network Wisp gains shows up with its logo and nothing here changes; a server
 before that endpoint gets the font's glyphs. On the macOS menu bar the logos
 make each network a status item of its own (no capsule there). A click on a
-network opens the popover on its tab; the `@`, badge and To do counts open it on All.
+network opens the popover on its tab; the badge and To do counts open it on All.
 Hidden while nothing is unread, from a badged person or due (its `quiet` rule). Its settings:
 **Look**, Mono (the default), Capsule (the same on a faint capsule), Colour
 (each logo and count in its network's colours) or Glyphs (the font's marks); count **per network** (two Gmail
@@ -101,7 +99,7 @@ accounts are one), **per account**, or **one count** (after the Wisp glyph);
 The popover is the whole Inbox: one row of chips over the rows (All, then
 each network with something unread; past six the rest fold into a `+N`
 chip that steps through them and are listed in the actions; `1` all, `2` to
-`9` each network, Tab cycles), then Unread (what is meant for you first),
+`9` each network, Tab cycles), then Unread,
 the To dos that are due (a badged person's rows wear the badge after the
 name), and the read conversations a line each (the first
 four; `a` shows the rest, up to 40 rows in all, past which `p` opens the
@@ -110,7 +108,7 @@ popover, Space previews it, `r` replies in a field, `m` marks read (or
 unread), `t` To do, `l` tomorrow, `e` Done, `w` Wisp, `p` the Inbox palette;
 `m`, `t`, `l`, `e` and `w` run over marked rows.
 
-The states `wisp/unread`, `wisp/for_me`, `wisp/todo`,
+The states `wisp/unread`, `wisp/todo`,
 `wisp/badged` and `wisp/trouble` are published with every render, for a rule or a state of
 your own.
 

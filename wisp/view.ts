@@ -4,7 +4,7 @@
 // then as many networks as fit, those with something unread first; the
 // rest fold into a +N chip that shows every network until a tab is picked;
 // a click, Tab or a digit switches), then
-// three blocks: Unread (what is meant for you first), the To dos that are
+// three blocks: Unread, the To dos that are
 // due, and the read ones as a line each, the first few of them until `a`
 // shows the rest. An unread or To do row is the picture (the initial on a
 // tile while there is none), the conversation (a badge given in Wisp after its name), its last line, the time,
@@ -24,8 +24,6 @@ export type PopRow = {
   time: string;
   /** Unread messages; 0 for a due To do that is read. */
   n: number;
-  /** Something unread is meant for you: a mention, a reply in a thread you follow. */
-  forMe: boolean;
   channel: string;
   glyph: string;
   color: TagColor;
@@ -77,7 +75,7 @@ export const initial = (name: string) => { const n = name.replace(/^[#@+\s]+/, "
 /** A block's rows past what is drawn: `all-read` shows the rest of the read ones, `pal` (past `MAX_ROWS`) opens the inbox in pal. */
 type Block = { name: "Unread" | "To do" | "Read"; rows: PopRow[]; total: number; more?: "all-read" | "pal" };
 
-/** The tab's rows in their blocks, at most `MAX_ROWS` in all: Unread (meant for you first), the To dos, then the read ones (the first few unless `allRead`). */
+/** The tab's rows in their blocks, at most `MAX_ROWS` in all: Unread, the To dos, then the read ones (the first few unless `allRead`). */
 export function blocks(st: Pick<PopState, "rows" | "tab" | "allRead">): Block[] {
   const rows = st.tab === "all" ? st.rows : st.rows.filter((r) => r.channel === st.tab);
   const unread = rows.filter((r) => r.n > 0), todo = rows.filter((r) => !r.n && r.todo), read = rows.filter((r) => !r.n && !r.todo);
@@ -89,7 +87,7 @@ export function blocks(st: Pick<PopState, "rows" | "tab" | "allRead">): Block[] 
     return { name, rows: drawn, total: all.length, ...(more && { more }) };
   };
   return [
-    block("Unread", [...unread.filter((r) => r.forMe), ...unread.filter((r) => !r.forMe)]),
+    block("Unread", unread),
     block("To do", todo),
     block("Read", read, st.allRead ? read : read.slice(0, READ_SHOWN)),
   ].filter((b) => b.total);
@@ -105,8 +103,8 @@ function avatar(r: PopRow, quiet: boolean): ViewNode {
 
 function rowNode(r: PopRow, focused: boolean, replying: boolean): ViewNode {
   const wants = r.n > 0 || !!r.todo;
-  const tint = r.forMe ? "red" : r.n ? "blue" : "amber";
-  const count: ViewNode = r.n ? { type: "badge", key: "n", text: r.forMe ? `@${r.n}` : String(r.n), color: r.forMe ? "red" : r.color } : r.todo ? { type: "badge", key: "n", text: r.todo, color: "amber" } : { type: "spacer", key: "n", size: 1 };
+  const tint = r.n ? "blue" : "amber";
+  const count: ViewNode = r.n ? { type: "badge", key: "n", text: String(r.n), color: r.color } : r.todo ? { type: "badge", key: "n", text: r.todo, color: "amber" } : { type: "spacer", key: "n", size: 1 };
   const dot: ViewNode = wants ? { type: "tile", key: "dot", width: DOT, height: DOT, color: tint, fill: "solid" } : { type: "spacer", key: "dot", size: DOT };
   return row(
     [
@@ -233,7 +231,7 @@ export function actions(st: PopState): Action[] {
 export function render(st: PopState): View {
   const cur = current(st);
   const shown = visible(st);
-  const unread = st.rows.filter((r) => r.n > 0).length, mine = st.rows.filter((r) => r.forMe).length, todo = st.rows.filter((r) => r.todo).length;
+  const unread = st.rows.filter((r) => r.n > 0).length, todo = st.rows.filter((r) => r.todo).length;
   let tree: ViewNode;
   if (st.problem && !st.rows.length) {
     tree = column([
@@ -258,7 +256,7 @@ export function render(st: PopState): View {
     ], { key: "compact", padding: 3, gap: 2 });
   }
   const replying = st.rows.find((r) => r.id === st.replying);
-  const title = replying ? `Reply to ${replying.title}` : [unread && `${unread} unread`, mine && `${mine} for you`, todo && `${todo} to do`].filter(Boolean).join(" · ") || "Wisp";
+  const title = replying ? `Reply to ${replying.title}` : [unread && `${unread} unread`, todo && `${todo} to do`].filter(Boolean).join(" · ") || "Wisp";
   return {
     tree,
     actions: actions(st),
