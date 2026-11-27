@@ -214,14 +214,12 @@ const pickHint = (id: string): Effect | void => (["hint:url", "hint:token", "hin
 
 const VIEWS = [
   { id: "inbox", title: "Inbox" },
-  { id: "updates", title: "Updates" },
   { id: "todo", title: "To do" },
   { id: "all", title: "All" },
 ] as const;
 type ViewId = (typeof VIEWS)[number]["id"];
 const EMPTY: Record<ViewId, [string, string]> = {
   inbox: ["Inbox zero", "Nothing unread and no To do due"],
-  updates: ["No updates", "What services send lands here"],
   todo: ["No To dos", "cmd+t on a conversation makes it one"],
   all: ["No conversations", "Wisp has none yet"],
 };

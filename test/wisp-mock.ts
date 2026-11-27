@@ -141,15 +141,14 @@ export class WispMock {
   reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.ai = { [ADA]: { available: true, summary: { text: SUMMARY, stale: false, state: "ready" } } }; this.making = {}; }
 
   counts(): Counts {
-    const inInbox = (c: Conversation) => !c.inUpdates && c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
+    const inInbox = (c: Conversation) => c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
     const counted = (c: Conversation) => c.counted && this.accounts.find((a) => a.id === c.accountId)!.countUnread;
     return {
       unread: this.convs.filter((c) => c.unread && counted(c) && c.triage.state !== "todo").length,
       forMe: this.convs.filter((c) => (c.forMe ?? 0) > 0).length,
       inbox: this.convs.filter(inInbox).length,
       todo: this.convs.filter((c) => c.triage.state === "todo" || c.triage.state === "waiting").length,
-      updates: this.convs.filter((c) => c.inUpdates).length,
-      accounts: this.accounts.map((a) => ({ id: a.id, label: a.label, channel: a.channel, counted: a.countUnread, unread: this.convs.filter((c) => c.accountId === a.id && c.unread).length, inbox: 0, todo: 0, updates: 0 })),
+      accounts: this.accounts.map((a) => ({ id: a.id, label: a.label, channel: a.channel, counted: a.countUnread, unread: this.convs.filter((c) => c.accountId === a.id && c.unread).length, inbox: 0, todo: 0 })),
       badges: this.convs.filter((c) => c.badge && c.unread).map((c) => ({ key: `person:${c.id}`, personId: c.id, name: c.title.split(" ")[0], names: [c.title.split(" ")[0]], badge: c.badge!, unread: 1, accounts: [{ id: c.accountId, unread: 1 }] })),
     };
   }
@@ -157,8 +156,7 @@ export class WispMock {
   private view(v: string): Conversation[] {
     const due = (c: Conversation) => (c.triage.state === "todo" || c.triage.state === "waiting") && (!c.triage.until || Date.parse(c.triage.until) <= T0);
     const all = [...this.convs].sort((a, b) => Date.parse(b.lastMessageAt ?? "") - Date.parse(a.lastMessageAt ?? ""));
-    if (v === "inbox") return all.filter((c) => !c.inUpdates && c.triage.state !== "done" && (c.triage.state === "inbox" || due(c)));
-    if (v === "updates") return all.filter((c) => c.inUpdates && c.triage.state === "inbox");
+    if (v === "inbox") return all.filter((c) => c.triage.state !== "done" && (c.triage.state === "inbox" || due(c)));
     if (v === "todo") return all.filter((c) => c.triage.state === "todo" || c.triage.state === "waiting");
     return all;
   }

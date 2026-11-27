@@ -129,11 +129,6 @@ describe("wisp", () => {
     expect(tags(rows[0])).toEqual(["to do"]);
     expect(rows[7].args).toBeUndefined();
     expect((await host.list(X, "inbox", "", { filter: "todo" })).map((r) => [r.id, tags(r)[0]])).toEqual([[String(GRACE), "to do"], [String(LEASE), expect.stringMatching(/^\w{3} \d+ \w{3} \d\d:\d\d$/)]]);
-    expect((await host.list(X, "inbox", "", { filter: "updates" }))[0].name).toBe("No updates");
-    const kargo = mock.convs.find((c) => c.id === KARGO)!;
-    kargo.inUpdates = true;
-    expect((await host.list(X, "inbox", "", { filter: "updates", refresh: true })).map((r) => r.id)).toEqual([String(KARGO)]);
-    kargo.inUpdates = false;
     const d = await host.detail(X, "inbox", String(Q4));
     expect(d).toMatchObject({ caption: "Gmail · Work", title: "Q4 plan", chips: [{ text: "1 message unread" }] });
     expect(d.markdown).toContain("**Lin Park**");

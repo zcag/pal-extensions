@@ -49,7 +49,7 @@
   "palettes": {
     "inbox": {
       "title": "Inbox",
-      "description": "Every account's conversations in one list, as Wisp sorts them: the Inbox (unread and To dos that are due) under Wisp's sections, or Updates (what services send), To do and All; each row with its picture, last line, unread count or To do, and the latest messages in the pane.",
+      "description": "Every account's conversations in one list, as Wisp sorts them: the Inbox (unread and To dos that are due) under Wisp's sections, or To do and All; each row with its picture, last line, unread count or To do, and the latest messages in the pane.",
       "kind": "live",
       "lazy": true,
       "remember": false,
@@ -503,7 +503,7 @@
     "tagline": "Every inbox you keep in Wisp, read and answered from pal",
     "category": "integration",
     "features": [
-      "Every account Wisp connects (WhatsApp, Gmail, Slack, Telegram, SMS, Instagram, LinkedIn, X) in one list, under Wisp's own sections and views: Inbox, Updates, To do, All",
+      "Every account Wisp connects (WhatsApp, Gmail, Slack, Telegram, SMS, Instagram, LinkedIn, X) in one list, under Wisp's own sections and views: Inbox, To do, All",
       "Any conversation reached by name from pal's root, and a new message to anyone in Wisp's people, from the account you choose",
       "A conversation to read and answer inside pal: messages by day, photos inline, reactions, a field that sends on Enter, new messages as they arrive",
       "Wisp's AI in the conversation: its summary on top, a suggested reply in the field on a key, a voice message's words; reply to one message or react to it",
