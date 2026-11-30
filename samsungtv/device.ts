@@ -19,6 +19,8 @@ import type { App, AppState, ChangeEvent, Conn, Driver, Found, Input, Key, Keybo
 
 /** How often REST and UPnP are asked while a connection is open. */
 export const POLL_MS = 3000;
+/** In polls, how old the list of sound outputs may get while the TV is on: a soundbar that wakes after the TV joins it late; sooner when the TV plays on one the list does not have yet. */
+const SPEAKERS_POLLS = 10, UNKNOWN_SPEAKER_POLLS = 2;
 /** Connect with a token: the TV answers at once or not at all. */
 const CONNECT_MS = 5000;
 /** The Allow prompt stays up about 30 s on current TVs. */
@@ -150,6 +152,7 @@ class RealConn implements Conn {
   private appList: App[] | undefined;
   /** The TV left `ed.installedApp.get` unanswered once: not asked again on this connection. */
   private unlisted = false;
+  private speakersAt = 0;
 
   constructor(readonly device: Paired, private w: Wired) { this.token = device.token; this.ipcToken = device.ipcToken; }
 
@@ -211,7 +214,10 @@ class RealConn implements Conn {
     if (input !== this.st.input) { this.st.input = input; this.emit({ kind: "input" }); }
     if (s.pictureMode && s.pictureMode !== this.st.picture?.mode) { this.st.picture = { values: {}, ...this.st.picture, mode: s.pictureMode }; this.emit({ kind: "picture" }); }
     const outs = this.st.sound?.outputs;
-    if (outs) this.setSound({ outputs: outs, current: ipc.currentOf(s.speakerSelect, outs) });
+    if (!outs) return;
+    const current = ipc.currentOf(s.speakerSelect, outs);
+    if (Date.now() - this.speakersAt > this.w.pollMs * (s.speakerSelect && !current ? UNKNOWN_SPEAKER_POLLS : SPEAKERS_POLLS)) void this.readSound().catch(() => {});
+    else this.setSound({ outputs: outs, current });
   }
 
   private async readMedia() {
@@ -450,6 +456,7 @@ class RealConn implements Conn {
   private readStates() { return this.withIpc((t) => ipc.getTVStates(this.device.address, t, this.w.ipc)); }
   async readSound() {
     if (!this.ipcToken) return;
+    this.speakersAt = Date.now();
     const [external, states] = await this.withIpc((t) => Promise.all([ipc.speakers(this.device.address, t, this.w.ipc), ipc.getTVStates(this.device.address, t, this.w.ipc)]));
     const outputs = [{ id: ipc.INTERNAL, name: "TV Speaker" }, ...external];
     this.setSound({ outputs, current: ipc.currentOf(states.speakerSelect, outputs) });

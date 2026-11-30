@@ -312,6 +312,17 @@ describe("the driver against a stand-in TV", () => {
     await until(() => c.sound()?.current === "QSYM-RECEIVER");
   });
 
+  test("a soundbar that comes up after the TV joins the outputs from the poll", async () => {
+    const { tv, port } = standIn();
+    tv.ipc.speakers = []; tv.ipc.speaker = "internal";
+    const c = (conn = await makeDriver({ port, pollMs: 20 }).connect({ ...paired(), ipcToken: "ipc-1" }));
+    await until(() => c.sound()?.current === "internal");
+    expect(c.sound()?.outputs.map((o) => o.id)).toEqual(["internal"]);
+    tv.ipc.speakers = [{ deviceName: "Q-Symphony", deviceId: "QSYM-RECEIVER" }]; tv.ipc.speaker = "QSYM-RECEIVER";
+    await until(() => c.sound()?.current === "QSYM-RECEIVER");
+    expect(c.sound()?.outputs.map((o) => o.name)).toEqual(["TV Speaker", "Q-Symphony"]);
+  });
+
   test("sound control: IP Control's token, the outputs and the one in use, a switch read back; a token the TV forgot is dropped and said", async () => {
     const { tv, port } = standIn();
     const d = makeDriver({ port, pollMs: 60_000, stepMs: 5 });
