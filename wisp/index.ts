@@ -172,10 +172,14 @@ async function rows(cs: Conversation[], sectioned: boolean): Promise<Item[]> {
   return Promise.all(order.map((c, i) => conversationRow(c, accs, i < PICTURES, sectioned ? sectionOf(c) : undefined)));
 }
 
+const photosOf = (msgs: Message[]) => msgs.flatMap((m) => m.attachments.filter((a) => (a.kind === "image" || a.kind === "sticker") && a.url)).slice(-PHOTOS);
+
 /** The pane: the account and the state over the latest messages. */
 async function pane(id: number): Promise<Detail> {
   const [{ conversation: c, messages }, accs, ai] = await Promise.all([api.messages(id, { limit: 15 }), accountMap(), api.ai(id).catch(() => undefined)]);
   const sum = ai?.summary?.text ? `> **Summary${ai.summary.stale ? " (newer messages came after it)" : ""}**\n>\n> ${mdEscape(ai.summary.text.trim()).replace(/\n+/g, "\n>\n> ")}\n\n` : "";
+  const images: Record<number, string> = {};
+  await Promise.all(photosOf(messages).map(async (a) => { const d = await picture(a.url, api.PHOTO_PX); if (d) images[a.id] = d; }));
   const chips: Detail["chips"] = [];
   if (c.unread) chips.push({ text: `${plural(c.unread, "message")} unread`, color: net(c.channel).color });
   if (isTodo(c)) chips.push({ text: c.triage.state === "waiting" ? "Waiting on them" : c.triage.until && !isDue(c) ? `To do ${until(c.triage.until)}` : "To do", color: "amber" });
@@ -183,7 +187,7 @@ async function pane(id: number): Promise<Detail> {
     caption: [net(c.channel).name, accountLabel(accs, c), isGroup(c) ? c.kind : undefined].filter(Boolean).join(" · "),
     title: c.title,
     ...(chips.length && { chips }),
-    markdown: sum + (messages.length ? markdown(messages) : "_No messages yet_"),
+    markdown: sum + (messages.length ? markdown(messages, images) : "_No messages yet_"),
     metadata: [{ label: "Open", link: { text: "In Wisp", href: webUrl(c.id) } }],
   };
 }
@@ -391,7 +395,7 @@ async function load(o: Open, older = false) {
   o.messages = older ? [...page.messages.filter((m) => !have.has(m.id)), ...o.messages] : page.messages;
   o.next = page.next;
   o.problem = undefined;
-  const photos = o.messages.flatMap((m) => m.attachments.filter((a) => (a.kind === "image" || a.kind === "sticker") && a.url)).slice(-PHOTOS);
+  const photos = photosOf(o.messages);
   const faces = isGroup(o.c) ? [...new Set(o.messages.map((m) => m.sender.avatar).filter((x): x is string => !!x))] : [];
   const [avatar] = await Promise.all([
     picture(o.c.avatar),

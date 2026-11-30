@@ -218,13 +218,13 @@ export function preview(c: Conversation): string {
   return c.lastFromMe && !/^you:/i.test(p) ? `You: ${p}` : p;
 }
 
-/** The pane: the latest messages as a conversation, each `**who** · time` over its text. */
-export function markdown(msgs: Message[]): string {
+/** The pane: the latest messages as a conversation, each `**who** · time` over its text, a fetched photo drawn in place of its label. */
+export function markdown(msgs: Message[], images: Record<number, string> = {}): string {
   return msgs.map((m) => {
     const who = m.fromMe ? "You" : m.sender.name || "Them";
     const head = `**${mdEscape(who)}** · ${short(m.sentAt)}`;
     const subject = m.subject ? `\n\n_${mdEscape(m.subject)}_` : "";
-    const media = m.attachments.map((a) => `_[${LABEL[a.kind] ?? "File"}${a.filename ? `: ${mdEscape(a.filename)}` : ""}]_`).join(" ");
+    const media = m.attachments.map((a) => images[a.id] ? `![${mdEscape(a.filename ?? LABEL[a.kind] ?? "Photo")}](${images[a.id]})` : `_[${LABEL[a.kind] ?? "File"}${a.filename ? `: ${mdEscape(a.filename)}` : ""}]_`).join(" ");
     const text = m.deleted ? "_Deleted_" : mdEscape((m.text ?? "").trim().slice(0, 2000));
     const reacts = m.reactions.length ? `\n\n${m.reactions.map((r) => r.emoji).join(" ")}` : "";
     return `${head}${subject}\n\n${[text, media].filter(Boolean).join("\n\n")}${reacts}`;

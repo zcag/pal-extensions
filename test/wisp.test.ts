@@ -132,6 +132,8 @@ describe("wisp", () => {
     const d = await host.detail(X, "inbox", String(Q4));
     expect(d).toMatchObject({ caption: "Gmail · Work", title: "Q4 plan", chips: [{ text: "1 message unread" }] });
     expect(d.markdown).toContain("**Lin Park**");
+    expect((await host.detail(X, "inbox", String(ADA))).markdown).toMatch(/!\[[^\]]*\]\(data:image\//);
+    expect(mock.calls.find((c) => c.path === "/api/v1/attachments/9001")!.query).toBe("?size=560");
     expect(await host.pick(X, "inbox", String(ADA))).toEqual({ push: { extension: X, palette: "conversation", args: { id: ADA }, title: "Ada Lindqvist" } });
     expect(await host.pick(X, "inbox", String(Q4), "read", { ids: [String(Q4), String(KARGO)] })).toMatchObject({ hud: "Marked read: 2 conversations" });
     expect(mock.posted(`/api/v1/conversations/${KARGO}/read`)).toHaveLength(1);
@@ -153,7 +155,6 @@ describe("wisp", () => {
     const v = await view({ id: ADA });
     expect(v.title).toBe("Ada Lindqvist");
     expect(nodes(v.tree).some((n) => n.type === "image" && n.action === "attachment:9001")).toBe(true);
-    expect(mock.calls.find((c) => c.path === "/api/v1/attachments/9001")!.query).toBe("?size=560");
     await host.until(() => mock.posted(`/api/v1/conversations/${ADA}/read`).length === 1);
     const r = await host.pick(X, "conversation", String(ADA), "send", { values: { input: "see you at 8" } });
     expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: "see you at 8" });
