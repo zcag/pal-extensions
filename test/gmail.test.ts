@@ -536,11 +536,14 @@ describe("gmail", () => {
   test("a 429 is one hint row and every call until Retry-After is refused locally", async () => {
     mock.limited = true;
     try {
+      const n0 = mock.seen.length;
       const rows = await list(P, "inbox", "", { refresh: true });
       expect(rows[0]).toMatchObject({ id: "hint:limit", name: "Gmail rate limit reached", subtitle: expect.stringMatching(/^Retry at \d/) });
-      // The inbox sends its two lists at once; the one still in flight when the first 429 ends the listing may land later.
+      // The inbox sends its lists at once (the inbox, its unread, each label's unread); those still in flight when the first 429 ends the listing may land later, once each.
       const n = mock.seen.length;
-      const since = () => mock.seen.slice(n).filter((s) => s.query.labelIds?.join() !== "INBOX");
+      const landed = mock.seen.slice(n0, n).map((s) => s.query.labelIds?.join());
+      const late = ["INBOX,UNREAD", "INBOX", "Label_2,UNREAD"].filter((l) => !landed.includes(l));
+      const since = () => { const left = [...late]; return mock.seen.slice(n).filter((s) => { const i = left.indexOf(s.query.labelIds?.join() ?? ""); return i < 0 || !left.splice(i, 1); }); };
       expect((await list(P, "search", "from:acme"))[0].id).toBe("hint:limit");
       expect(since()).toEqual([]);
       // The bar inside the window answers from the inbox it shares with the palette, with no request.
