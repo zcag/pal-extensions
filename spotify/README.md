@@ -83,7 +83,11 @@ track, artist, album and duration first, then a search by track and
 artist taking the closest duration within 3 s, once per track per run.
 Unsynced lyrics scroll in proportion to the position; a track lrclib
 does not have shows "No lyrics on lrclib" and `f` opens lrclib's search
-for it. The cover's dominant colour (a small sampler over the 300 px
+for it. With **Lyrics from** set to *Wisp, then lrclib* and the Wisp
+extension set up, your Wisp server is asked first (its LRCLIB matcher keeps
+what it found for months, and tries the title without its edition and the
+first artist before a search), lrclib only when Wisp has none or cannot be
+reached; without the Wisp extension the setting changes nothing. The cover's dominant colour (a small sampler over the 300 px
 JPEG, decoded with jpeg-js) picks the
 progress bar's colour from the tag palette, so the tint follows the
 theme.

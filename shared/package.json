@@ -1,5 +1,5 @@
 {
-  "name": "pal-ext-spotify",
+  "name": "pal-shared",
   "private": true,
   "type": "module",
   "dependencies": {

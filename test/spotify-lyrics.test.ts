@@ -2,13 +2,14 @@
 // LRC parsing, the line for a position at the boundaries, the lyrics
 // window the view draws, the colour sampler, and the view tree's shape.
 import { describe, expect, test } from "bun:test";
-// jpeg-js is the extension's own dependency (spotify/package.json), reached by path from here.
-import { encode } from "../spotify/node_modules/jpeg-js/index.js";
+// jpeg-js is the shared Now Playing code's dependency (shared/package.json), reached by path from here.
+import { encode } from "../shared/node_modules/jpeg-js/index.js";
 import { checkView } from "../.pal/sdk/src/view.ts";
 import { authorizeUrl, challenge, redirectUri, verifier } from "../spotify/auth.ts";
 import { positionOf, toPlayer, toTrack } from "../spotify/api.ts";
-import { dominant, nearestTag, tintOf } from "../spotify/color.ts";
-import { currentLine, lineAt, parseLrc } from "../spotify/lyrics.ts";
+import { dominant, nearestTag, tintOf } from "../shared/now-playing/color.ts";
+import { currentLine, fromWisp, lineAt, parseLrc } from "../shared/now-playing/lyrics.ts";
+import { cachedLyrics, lyricsFor, useFirst } from "../spotify/lyrics.ts";
 import { actions, clock, render, window as lyricWindow, type NowState } from "../spotify/view.ts";
 
 describe("pkce", () => {
@@ -48,6 +49,18 @@ describe("lrc", () => {
       { at: 89.41, text: "Why should I stay?" },
     ]);
     expect(parseLrc("no tags here\n")).toEqual([]);
+  });
+
+  test("Wisp's lyrics: synced lines in ms to seconds, plain lines to text, nothing to null; with Lyrics from Wisp they are asked first and kept apart from lrclib's", async () => {
+    expect(fromWisp({ synced: true, lines: [{ at: 12_400, text: "a" }, { at: 18_900, text: "" }] })).toEqual({ synced: [{ at: 12.4, text: "a" }, { at: 18.9, text: "" }], instrumental: false });
+    expect(fromWisp({ synced: false, lines: [{ at: 0, text: "a" }, { at: 0, text: "b" }] })).toEqual({ plain: "a\nb", instrumental: false });
+    expect([fromWisp({ synced: false, instrumental: true }), fromWisp({ synced: true, lines: [] }), fromWisp(null)]).toEqual([{ instrumental: true }, null, null]);
+    const found = { synced: [{ at: 1, text: "from wisp" }] };
+    useFirst(() => ({ name: "wisp", find: async () => found }));
+    expect(await lyricsFor({ id: "t1", name: "Song", artist: "Band", album: "", duration: 200 })).toBe(found);
+    expect(cachedLyrics("t1")).toBe(found);
+    useFirst(() => undefined);
+    expect(cachedLyrics("t1")).toBeUndefined();
   });
 
   test("lineAt at the boundaries: before the first is -1, a line starts on its own second, the last holds to the end", () => {

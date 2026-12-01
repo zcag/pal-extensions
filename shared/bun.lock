@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "pal-ext-spotify",
+      "name": "pal-shared",
       "dependencies": {
         "jpeg-js": "^0.4.4",
       },

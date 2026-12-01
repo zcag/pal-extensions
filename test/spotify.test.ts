@@ -10,7 +10,7 @@
 // the extension's waits (the search debounce, a skip's settle, the 1 Hz
 // tick, the popover's 5 min window) pass with `advance`.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { encode } from "../spotify/node_modules/jpeg-js/index.js";
+import { encode } from "../shared/node_modules/jpeg-js/index.js";
 import { challenge } from "../spotify/auth.ts";
 import { hostname } from "node:os";
 import { Host, stored } from "../.pal/host/test/harness.ts";
@@ -207,7 +207,7 @@ describe("spotify", () => {
       id: "playing", title: "Spotify", description: expect.any(String), refresh: { every: 30, on: ["show", "wake", "network", "media" as never] }, keys: expect.arrayContaining([{ keys: "space", title: expect.any(String) }]), source: true,
       mocks: expect.objectContaining({ lyrics: expect.objectContaining({ title: "Synced lyric line" }), track: expect.objectContaining({ title: "No synced lyrics" }), paused: expect.objectContaining({ item: { hidden: true, empty: { icon: "\u{f04c7}", tooltip: "Nothing playing" } } }) }),
     })]);
-    expect(host.manifests.get("spotify")!.settings!.map((s) => [s.id, s.kind])).toEqual([["client_id", "text"], ["redirect_port", "number"], ["pinned", "list"]]);
+    expect(host.manifests.get("spotify")!.settings!.map((s) => [s.id, s.kind])).toEqual([["client_id", "text"], ["redirect_port", "number"], ["pinned", "list"], ["lyrics_from", "select"]]);
     expect(host.manifests.get("spotify")!.bar!.playing!.settings!.map((s) => [s.id, s.kind])).toEqual([["lyrics", "boolean"]]);
   });
 
@@ -800,9 +800,11 @@ describe("spotify, signed in", () => {
     });
   });
 
-  test("sign out forgets the tokens; listings ask to sign in again", async () => {
+  test("sign out forgets the tokens and says signed_in false (Wisp then lists Spotify); listings ask to sign in again", async () => {
+    expect(h.coreCalls.filter((c) => c.method === "states.set").map((c) => c.params)).toContainEqual({ extension: "spotify", name: "signed_in", value: true });
     expect(await pick("commands", "signout")).toMatchObject({ keep: true, toast: { title: "Signed out of Spotify" } });
     expect(stored.get("spotify\0auth")).toBeNull();
+    expect(h.lastCall("states.set")?.params).toEqual({ extension: "spotify", name: "signed_in", value: false });
     expect((await list("playlists", undefined, { refresh: true }))[0].id).toBe("hint:signin");
     expect(await h.render("spotify", "playing", { reason: "show" })).toMatchObject({ hidden: true, empty: { tooltip: "Sign in to Spotify" } });
   });

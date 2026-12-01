@@ -5,8 +5,8 @@
 // from the same shapes the palettes build; the library's dates count back
 // from fixture-kit's clock. `make shots EXT=spotify`.
 import { NOW, writeFixture } from "../.pal/app/scripts/fixture-kit.ts";
-import { tintFrom } from "./color.ts";
-import { parseLrc } from "./lyrics.ts";
+import { tintFrom } from "../shared/now-playing/color.ts";
+import { parseLrc } from "../shared/now-playing/lyrics.ts";
 import { render, type NowState } from "./view.ts";
 import type { Track } from "./api.ts";
 

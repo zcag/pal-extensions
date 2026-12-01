@@ -9,7 +9,7 @@
 // storage file (`<data dir>/pal/storage/spotify.json`, user-only) holds it
 // as plain JSON; Sign out removes it. `PAL_SPOTIFY_ACCOUNTS` points the
 // tests at a mock of accounts.spotify.com.
-import { bar, effects, errorMessage, settings, storage } from "@zcag/pal";
+import { bar, effects, errorMessage, settings, state, storage } from "@zcag/pal";
 
 export const EXTENSION = "spotify";
 export const ITEM = "playing";
@@ -31,7 +31,7 @@ const STORAGE_KEY = "auth";
 export const log = (...a: unknown[]) => console.error("[spotify]", ...a);
 
 /** `[extensions.spotify]`, defaults in pal.json. */
-export type Settings = { client_id: string; redirect_port: number; pinned: string[] };
+export type Settings = { client_id: string; redirect_port: number; pinned: string[]; lyrics_from?: "lrclib" | "wisp" };
 export const conf = () => settings.get<Settings>(EXTENSION);
 
 /** Nobody is signed in: no client id yet, or no tokens (never signed in, signed out, or Spotify revoked the refresh token). */
@@ -75,7 +75,11 @@ export async function loadTokens(): Promise<Tokens | undefined> {
 async function saveTokens(t: Tokens | null) {
   tokens = t;
   await storage.set(STORAGE_KEY, t, EXTENSION).catch((e) => log(`tokens not stored: ${errorMessage(e)}`));
+  publishSignedIn(!!t);
 }
+
+/** `spotify/signed_in`: Wisp leaves Spotify's playback to this extension while it holds tokens. */
+export const publishSignedIn = (v: boolean) => { state.set("signed_in", v, EXTENSION).catch((e) => log(`signed_in: ${errorMessage(e)}`)); };
 
 /** Forgets the tokens (Sign out). Spotify has no revoke endpoint for PKCE apps; the user removes the app under spotify.com/account/apps. */
 export const signOut = () => saveTokens(null);

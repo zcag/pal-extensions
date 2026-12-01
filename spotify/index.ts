@@ -32,10 +32,12 @@
 // without a poll.
 import { hostname } from "node:os";
 import { argsForm, bar, controls, effects, errorMessage, extensions, failed, hint, toast, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Effect, type Extension, type Item, type PlayerState, type View } from "@zcag/pal";
-import { EXTENSION, ITEM, NotSignedIn, conf, log, signIn, signOut, signedIn, stopListener } from "./auth.ts";
+import { EXTENSION, ITEM, NotSignedIn, conf, log, publishSignedIn, signIn, signOut, signedIn, stopListener } from "./auth.ts";
 import { ApiError, Offline, RateLimited, addToPlaylist, api, contains, devices as listDevices, enqueue, like, liked as likedTracks, me, next, pause, play, player, playlistTracks, playlists as myPlaylists, positionOf, previous, queue as readQueue, recent, search as apiSearch, seek, setRepeat, setShuffle, setVolume, toTrack, topArtists, topTracks, transfer, unlike, type Artist, type Album, type Player, type Playlist, type Show, type Track } from "./api.ts";
-import { tintOf, type Tint } from "./color.ts";
-import { cachedLyrics, currentLine, lyricsFor, searchUrl, type Lyrics } from "./lyrics.ts";
+import { tintOf, type Tint } from "../shared/now-playing/color.ts";
+import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
+import { configured as wispConfigured, lyrics as wispLyrics } from "../wisp/api.ts";
+import { cachedLyrics, lyricsFor, searchUrl, useFirst, type First } from "./lyrics.ts";
 import { NOW_VIEW, QUEUE_ROWS, STATUS_TEXT, clock, render, type Layout, type NowState, type QueueTrack, type Status } from "./view.ts";
 
 /** Nerd Font glyphs (nf-md-*, nf-fa-spotify for the bar). */
@@ -282,6 +284,11 @@ async function likedOf(t: Track | undefined): Promise<boolean | undefined> {
   if (likes.has(t.id)) return likes.get(t.id);
   try { const [v] = await contains([t.id]); likes.set(t.id, !!v); return !!v; } catch { return undefined; }
 }
+
+/** "Lyrics from" Wisp: its lookup (the Wisp extension's server and token) before lrclib, while the Wisp extension is set up. */
+const WISP: First = { name: "wisp", find: async (k) => fromWisp(await wispLyrics({ title: k.name, artist: k.artist, album: k.album, durationMs: k.duration * 1000 })) };
+useFirst(() => (conf().lyrics_from === "wisp" && wispConfigured() ? WISP : undefined));
+void signedIn().then(publishSignedIn, () => {});
 
 const lyricsKey = (t: Track) => ({ id: t.id, name: t.name, artist: t.artist.split(", ")[0] ?? t.artist, album: t.album, duration: t.duration / 1000 });
 /** Asks lrclib for the track's lyrics (once per track); an error leaves them unknown and is logged. */

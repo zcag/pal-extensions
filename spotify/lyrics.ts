@@ -1,9 +1,13 @@
 // Lyrics from lrclib.net (free, no key): `/api/get` by track, artist,
 // album and duration, then `/api/search` by track and artist with the
-// closest duration when the exact lookup has nothing. LRC parsed into
-// timed lines; `lineAt` picks the line for a position (the last one whose
-// time has come). One in-memory cache per track id, misses included, so a
-// track asks lrclib once per run. `PAL_LRCLIB` points the tests at a mock.
+// closest duration when the exact lookup has nothing; LRC parsed into
+// timed lines (shared/now-playing/lyrics.ts). With "Lyrics from" set to
+// Wisp, Wisp's lookup is asked first (`useFirst`) and lrclib only when it
+// has nothing or cannot be reached. One in-memory cache per track id and
+// source, misses included, so a track asks once per run. `PAL_LRCLIB`
+// points the tests at a mock.
+import { parseLrc, type Lyrics } from "../shared/now-playing/lyrics.ts";
+
 export const LRCLIB = (process.env.PAL_LRCLIB || "https://lrclib.net").replace(/\/+$/, "");
 const REQUEST_MS = 8000;
 /** A search hit counts when its duration is within this many seconds of the track's. */
@@ -12,48 +16,7 @@ const CACHE_MAX = 100;
 /** Sent as lrclib asks of clients (their docs: name the app). */
 const UA = "pal-spotify (https://github.com/zcag/pal)";
 
-export type Line = { /** Seconds. */ at: number; text: string };
-export type Lyrics = { synced?: Line[]; plain?: string; instrumental?: boolean; /** lrclib's record id, for the link. */ id?: number };
 export type TrackKey = { id: string; name: string; artist: string; album: string; /** Seconds. */ duration: number };
-
-const TIME = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
-
-/**
- * LRC to lines, by time: `[mm:ss.xx]` (or `.xxx`, or `:xx`) tags, several
- * on one line for a repeated lyric, id tags (`[ar:...]`) and blank lines
- * dropped. An empty text after a tag is kept as a pause line (lrclib
- * writes them between verses).
- */
-export function parseLrc(text: string): Line[] {
-  const out: Line[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const tags = [...raw.matchAll(TIME)];
-    if (!tags.length) continue;
-    const body = raw.slice(tags[tags.length - 1].index! + tags[tags.length - 1][0].length).trim();
-    for (const t of tags) {
-      const frac = t[3] ? Number(t[3]) / 10 ** t[3].length : 0;
-      out.push({ at: Number(t[1]) * 60 + Number(t[2]) + frac, text: body });
-    }
-  }
-  return out.sort((a, b) => a.at - b.at);
-}
-
-/** The index of the line playing at `t` seconds: the last with `at <= t`; -1 before the first. */
-export function lineAt(lines: Line[], t: number): number {
-  let lo = 0, hi = lines.length - 1, ans = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (lines[mid].at <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1;
-  }
-  return ans;
-}
-
-/** The lyric line to show at `t`: none before the first line and none once a pause line is on. */
-export const currentLine = (lines: Line[], t: number): string | undefined => {
-  const i = lineAt(lines, t);
-  return i < 0 ? undefined : lines[i].text || undefined;
-};
-
 type Hit = { id: number; trackName: string; artistName: string; albumName: string; duration: number; instrumental: boolean; plainLyrics: string | null; syncedLyrics: string | null };
 
 const toLyrics = (h: Hit): Lyrics => ({
@@ -87,24 +50,42 @@ const inflight = new Map<string, Promise<Lyrics | null>>();
 const FAIL_TTL_MS = 30_000;
 const failed = new Map<string, { at: number; error: Error }>();
 
+/** A source asked before lrclib: its lyrics, or null when it has none (lrclib is asked then); a throw falls back to lrclib too. */
+export type First = { name: string; find: (k: Omit<TrackKey, "id">) => Promise<Lyrics | null> };
+let first: () => First | undefined = () => undefined;
+/** What is asked before lrclib, read on every lookup (the "Lyrics from" setting); the cache is per source, so switching asks again. */
+export const useFirst = (f: () => First | undefined) => { first = f; };
+const keyOf = (id: string, f = first()) => (f ? `${f.name}:${id}` : id);
+
+/** `first`'s lyrics, else lrclib's. */
+async function find(k: TrackKey, f: First | undefined): Promise<Lyrics | null> {
+  if (f) {
+    const l = await f.find(k).catch(() => null);
+    if (l) return l;
+  }
+  return fetchLyrics(k);
+}
+
 /** The lyrics for a track, asked once per run; a lookup that fails (lrclib down) is retried after `FAIL_TTL_MS`, not remembered as a miss. */
 export function lyricsFor(k: TrackKey): Promise<Lyrics | null> {
-  if (cache.has(k.id)) return Promise.resolve(cache.get(k.id)!);
-  const f = failed.get(k.id);
+  const src = first();
+  const key = keyOf(k.id, src);
+  if (cache.has(key)) return Promise.resolve(cache.get(key)!);
+  const f = failed.get(key);
   if (f && Date.now() - f.at < FAIL_TTL_MS) return Promise.reject(f.error);
-  let p = inflight.get(k.id);
+  let p = inflight.get(key);
   if (!p) {
-    p = fetchLyrics(k)
-      .then((l) => { remember(k.id, l); failed.delete(k.id); return l; })
-      .catch((e) => { failed.set(k.id, { at: Date.now(), error: e instanceof Error ? e : new Error(String(e)) }); throw e; })
-      .finally(() => inflight.delete(k.id));
-    inflight.set(k.id, p);
+    p = find(k, src)
+      .then((l) => { remember(key, l); failed.delete(key); return l; })
+      .catch((e) => { failed.set(key, { at: Date.now(), error: e instanceof Error ? e : new Error(String(e)) }); throw e; })
+      .finally(() => inflight.delete(key));
+    inflight.set(key, p);
   }
   return p;
 }
 
 /** What is known without asking: the lyrics, null for a known miss, undefined when never asked. */
-export const cachedLyrics = (id: string): Lyrics | null | undefined => cache.get(id);
+export const cachedLyrics = (id: string): Lyrics | null | undefined => cache.get(keyOf(id));
 
 function remember(id: string, l: Lyrics | null) {
   cache.set(id, l);
