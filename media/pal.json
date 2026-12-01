@@ -24,7 +24,7 @@
   "palettes": {
     "media": {
       "title": "Now Playing",
-      "description": "One row per player with the track and its artwork.",
+      "description": "One row per player with the track and its artwork; with the Wisp extension, a system player's lyrics a key away.",
       "kind": "live",
       "keys": [
         {
@@ -46,6 +46,10 @@
         {
           "keys": "cmd+o",
           "title": "Open the track in its player"
+        },
+        {
+          "keys": "cmd+l",
+          "title": "Lyrics: the track with its synced lyrics in Wisp's Now Playing (with the Wisp extension)"
         }
       ]
     }

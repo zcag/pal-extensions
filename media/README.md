@@ -37,6 +37,7 @@ has no next track) is a toast with its message.
 | `cmd+left` | Previous track | |
 | `cmd+c` | Copy track | copies `artist - title` |
 | `cmd+o` | Open in Spotify / Music / ... | the track's url (Spotify's `spotify:track:` link), else the app on macOS |
+| `cmd+l` | Lyrics | with the Wisp extension on: the track in Wisp's Now Playing with its synced lyrics (Wisp's lookup), on a system player with a track |
 
 A row for a player with nothing loaded has only the three transport
 actions.

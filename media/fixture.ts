@@ -30,7 +30,7 @@ const chrome: MediaPlayer = { id: "system", name: "Google Chrome", state: "playi
 // A show on the living-room TV, published by a TV extension as its `player` (docs/design/controls.md): first, with its app and device; Enter opens that extension's own view.
 const tv = fromPublished({ provider: { key: "appletv" }, device: "Living room", app: "Harbour+", state: "playing", title: "The Lighthouse Keeper", artist: "Tidewater · S1 E3", artwork: HARBOUR, position: 1260, at: NOW, duration: 2940, palette: "now" }, NOW);
 
-const rows = await Promise.all([tv, spotify, music, firefox].map(item));
+const rows = await Promise.all([tv, spotify, music, firefox].map((p) => item(p)));
 writeFixture("media", {
   palettes: { media: { title: "Now Playing", icon: { tile: { glyph: "\u{f075a}", bg: "green" } }, live: true, placeholder: "Play, pause, skip", items: rows } },
   shots: {

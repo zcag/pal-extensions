@@ -38,7 +38,7 @@
 // popover (`ARTWORK_MAX` bytes at most), since a view's image draws
 // `data:` and `icon://` only; the app's own icon stands in without one.
 import { readFile } from "node:fs/promises";
-import { bar, controls, core, errorMessage, failed, hint, media, now, settings, toast, view as liveView, xdg, type Accessory, type Action, type BarCtx, type BarItem, type Effect, type Extension, type Item, type MediaPlayer, type NowPlaying, type Served } from "@zcag/pal";
+import { bar, controls, core, errorMessage, extensions, failed, hint, media, now, settings, toast, view as liveView, xdg, type Accessory, type Action, type BarCtx, type BarItem, type Effect, type Extension, type Item, type MediaPlayer, type NowPlaying, type Served } from "@zcag/pal";
 import { clock, render, type MediaState } from "./view.ts";
 
 const MAC = process.platform === "darwin";
@@ -155,8 +155,18 @@ async function control(player: string, action?: string): Promise<Effect> {
   return { keep: true };
 }
 
-/** A player's row (the store fixture builds its rows here too). */
-export async function item(p: Player): Promise<Item> {
+/** Wisp's Now Playing shows a system player's track with its lyrics (Wisp's lookup): offered while the Wisp extension is on. */
+const LYRICS = { extension: "wisp", palette: "now-playing" };
+let lyricsOn: { at: number; on: boolean } | undefined;
+async function lyricsOffered(): Promise<boolean> {
+  if (lyricsOn && Date.now() - lyricsOn.at < 30_000) return lyricsOn.on;
+  const on = await extensions.list().then((l) => !!l?.some((e) => e.name === LYRICS.extension && e.loaded), () => false);
+  lyricsOn = { at: Date.now(), on };
+  return on;
+}
+
+/** A player's row (the store fixture builds its rows here too); `lyrics` adds Wisp's lyrics view to a system player with a track. */
+export async function item(p: Player, lyrics = false): Promise<Item> {
   const idle = !p.title;
   // A row with a state but no track: the app is the title, the position the subtitle.
   const untitledActive = idle && p.state !== "stopped";
@@ -171,6 +181,7 @@ export async function item(p: Player): Promise<Item> {
     { id: "previous", title: "Previous track", shortcut: "cmd+left" },
   ];
   if (!idle) actions.push({ id: "copy", title: "Copy track", shortcut: "cmd+c" });
+  if (lyrics && !idle && !p.ext) actions.push({ id: "lyrics", title: "Lyrics", shortcut: "cmd+l" });
   const target = openTarget(p);
   // A published player: Enter opens its extension's own Now Playing (the lyrics, the remote), the transport stays on the other actions.
   if (openPublished(p)) actions.unshift({ id: "open", title: "Open" });
@@ -480,7 +491,8 @@ export default {
           const np = await nowPlaying();
           // A running player macOS has not been asked about: its track is on the system-wide row; this row's pick lets macOS ask (never a listing: the first event is the consent alert).
           const unasked = (np.unasked ?? []).map((u) => hint(`ask:${u.id}`, `${u.name} is running; let pal control it directly`, "Enter lets macOS ask whether pal may automate it: its own row, with the track's link", { icon: { app: u.app }, actions: [{ id: "ask", title: "Allow pal to control it" }] }));
-          return np.players.length || unasked.length ? [...(await Promise.all(np.players.map(item))), ...unasked] : [empty(np.system_wide)];
+          const lyrics = await lyricsOffered();
+          return np.players.length || unasked.length ? [...(await Promise.all(np.players.map((p) => item(p, lyrics)))), ...unasked] : [empty(np.system_wide)];
         } catch (e) {
           return [hint("empty", "Now Playing is not available", errorMessage(e), { icon: xdg("dialog-error") })];
         }
@@ -490,6 +502,7 @@ export default {
         if (id.startsWith("hint:ask:")) {
           try { return (await media.ask(id.slice("hint:ask:".length))) ? { keep: true } : toast("Not allowed", "Switch it on under System Settings > Privacy & Security > Automation", "failure"); } catch (e) { return failed("ask for Automation", e); }
         }
+        if (action === "lyrics") return { push: { ...LYRICS, args: { system: id } } };
         if (action === "copy" || action === "open") {
           const p = (await nowPlaying()).players.find((p) => p.id === id);
           if (!p) return toast("That player is gone", undefined, "failure");
