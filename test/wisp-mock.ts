@@ -5,13 +5,15 @@
 // due To do, a To do for later, messages with a photo and a group's
 // senders and a voice message, search, people and starting a
 // conversation, the AI summary and suggested reply (made on the second ask
-// after one is queued), transcription, reactions, and the event stream. The writes (send, read, unread,
+// after one is queued), transcription, reactions, Now playing (two players,
+// the controls, the lyrics lookup, the art), and the event stream. The writes (send, read, unread,
 // To do, archive) are recorded and change the data as Wisp would; mark
 // unread on a network without the mark answers 501. Ada wears a badge, so
 // the counts carry her unread apart. A token other than
 // `inbx_test` is a 401. Everyone in it is invented.
 import { now } from "../.pal/sdk/src/clock.ts";
-import type { AI, Account, Badge, Conversation, Counts, Message, Person, Reach } from "../wisp/api.ts";
+import type { AI, Account, Badge, Conversation, Counts, MediaSession, Message, Person, Reach } from "../wisp/api.ts";
+import type { WispLyrics } from "../shared/now-playing/lyrics.ts";
 
 export const TOKEN = "inbx_test";
 export const T0 = Math.floor(now() / 60_000) * 60_000;
@@ -104,6 +106,19 @@ export const reach: Record<number, Reach[]> = {
   2: [{ accountId: 2, channel: "gmail", account: "Personal", address: "lin@example.com", canSend: true }, { accountId: 3, channel: "gmail", account: "Work", address: "lin@acme.example", canSend: true }],
 };
 
+/** Now playing: a web player of the user's own with synced lyrics, and a Spotify account's phone, its lyrics still looked for. */
+export const ART = "/api/v1/player/art/9f2c";
+/** An abstract cover: a warm field with soft discs. */
+const COVER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a1a3d"/><circle cx="22" cy="40" r="20" fill="#e8663a" opacity="0.85"/><circle cx="44" cy="22" r="14" fill="#f5b74a" opacity="0.85"/><circle cx="12" cy="14" r="9" fill="#c2405e" opacity="0.85"/></svg>`;
+export const LRC_LINES = [{ at: 12_400, text: "Harbour lights on the water" }, { at: 18_900, text: "Counting boats that never came" }, { at: 25_300, text: "You said the tide would carry us" }, { at: 31_800, text: "Somewhere past the salt and static" }, { at: 38_200, text: "So I wait where the gulls are" }, { at: 44_600, text: "With a coat that smells of rain" }, { at: 51_100, text: "And the radio keeps playing" }];
+export const sessions = (at: number): MediaSession[] => [
+  { key: "3:phone", id: "phone", accountId: 3, player: "Spotify", device: "Pixel", deviceKind: "phone", playing: true, positionMs: 30_000, at: new Date(at).toISOString(), can: ["play", "pause", "next", "previous", "seek", "volume", "shuffle", "repeat"],
+    track: { id: "sp1", title: "Night Bus", artists: ["Orbit Club"], album: "Late", durationMs: 305_000, link: "https://open.spotify.com/track/sp1" }, lyricsState: "looking" },
+  { key: "7:tab", id: "tab", accountId: 7, player: "Web player", device: "Desk", deviceKind: "computer", playing: true, positionMs: 47_200, at: new Date(at).toISOString(), can: ["play", "pause", "next", "previous"], volume: 40, repeat: "all",
+    track: { id: "h1", title: "Harbour Lights", artists: ["The Low Tide"], album: "Salt & Static", durationMs: 254_000, link: "https://radio.example/h1" }, art: ART,
+    lyrics: { synced: true, lines: LRC_LINES, source: "lrclib" }, lyricsState: "found" },
+];
+
 export class WispMock {
   server: ReturnType<typeof Bun.serve>;
   calls: { method: string; path: string; query?: string; body?: unknown }[] = [];
@@ -114,6 +129,10 @@ export class WispMock {
   reach = reach;
   pictures = PICTURES;
   failWith = 0;
+  /** What `/api/v1/player` answers; `at` is the moment the positions were read. */
+  playing: MediaSession[] = [];
+  /** What `/api/v1/lyrics` answers, by title. */
+  lyrics: Record<string, WispLyrics | null> = {};
   ai: Record<number, AI> = {};
   /** GETs of a conversation's AI left before what was asked is made. */
   private making: Record<number, number> = {};
@@ -138,7 +157,7 @@ export class WispMock {
   get streaming() { return this.streams.size; }
   emit(type: string, data: unknown) { const b = `event: ${type}\ndata: ${JSON.stringify({ id: "evt_1", type, at: new Date(T0).toISOString(), data })}\n\n`; for (const c of this.streams) try { c.enqueue(b); } catch { this.streams.delete(c); } }
   posted(path: string) { return this.calls.filter((c) => c.method !== "GET" && c.path === path); }
-  reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.ai = { [ADA]: { available: true, summary: { text: SUMMARY, stale: false, state: "ready" } } }; this.making = {}; }
+  reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.playing = []; this.lyrics = {}; this.ai = { [ADA]: { available: true, summary: { text: SUMMARY, stale: false, state: "ready" } } }; this.making = {}; }
 
   counts(): Counts {
     const inInbox = (c: Conversation) => c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
@@ -170,6 +189,16 @@ export class WispMock {
     if (m === "GET" && p === "/api/v1/counts") return json(this.counts());
     if (m === "GET" && p === "/api/v1/accounts") return json({ accounts: this.accounts });
     if (m === "GET" && p === "/api/v1/networks") return json({ networks });
+    if (m === "GET" && p === "/api/v1/player") return json({ sessions: this.playing, now: new Date(now()).toISOString() });
+    if (m === "POST" && p === "/api/v1/player/control") {
+      const b = body as { session: string; op: string };
+      const s = this.playing.find((x) => x.key === b.session);
+      if (!s) return json({ error: "no such session" }, 404);
+      if (b.op === "pause" || b.op === "play") s.playing = b.op === "play";
+      return new Response(null, { status: 204 });
+    }
+    if (m === "GET" && p === "/api/v1/lyrics") return json({ lyrics: this.lyrics[u.searchParams.get("title") ?? ""] ?? null });
+    if (m === "GET" && p === ART) return new Response(COVER, { headers: { "content-type": "image/svg+xml" } });
     if (m === "GET" && p === "/api/v1/conversations") { const acc = Number(u.searchParams.get("account")); const unread = u.searchParams.get("unread") === "1"; return json({ conversations: this.view(u.searchParams.get("view") ?? "inbox").filter((c) => (!acc || c.accountId === acc) && (!unread || c.unread > 0)).slice(0, Number(u.searchParams.get("limit") ?? 200)) }); }
     if (m === "GET" && this.pictures[p]) return new Response(this.pictures[p], { headers: { "content-type": "image/svg+xml" } });
     if (m === "GET" && p === "/api/v1/events") {

@@ -106,11 +106,11 @@ describe("wisp", () => {
   });
   afterAll(() => { host.kill(); mock.stop(); });
 
-  test("meta: four palettes, the bar item, three links, the settings; no warnings", () => {
+  test("meta: the palettes, the two bar items, the links, the settings; no warnings", () => {
     const loaded = host.loaded().find((l) => l.extension === X)!;
     expect(loaded.warnings).toEqual([]);
-    expect(loaded.palettes.map((p) => [p.name, p.title])).toEqual([["inbox", "Inbox"], ["conversations", "Conversations"], ["new", "New Message"], ["conversation", "Conversation"], ["search", "Search Wisp"], ["accounts", "Wisp Accounts"]]);
-    expect(loaded.bar.map((b) => b.id)).toEqual(["inbox"]);
+    expect(loaded.palettes.map((p) => [p.name, p.title])).toEqual([["inbox", "Inbox"], ["conversations", "Conversations"], ["new", "New Message"], ["conversation", "Conversation"], ["search", "Search Wisp"], ["accounts", "Wisp Accounts"], ["now-playing", "Now Playing"]]);
+    expect(loaded.bar.map((b) => b.id)).toEqual(["inbox", "lyrics"]);
     expect(Object.keys(loaded.manifest.links ?? {})).toEqual(["open", "search", "send", "new"]);
   });
 

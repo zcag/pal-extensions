@@ -1,7 +1,7 @@
 {
   "name": "wisp",
   "title": "Wisp",
-  "description": "Every inbox you keep in Wisp (github.com/zcag/wisp), WhatsApp, Gmail, Slack, Telegram, SMS and the rest, in one place: read and answer a conversation with Wisp's summary and suggested reply, write to anyone, make it a To do or mark it done, search every account at once, and see what is unread per network on the bar.",
+  "description": "Every inbox you keep in Wisp (github.com/zcag/wisp), WhatsApp, Gmail, Slack, Telegram, SMS and the rest, in one place: read and answer a conversation with Wisp's summary and suggested reply, write to anyone, make it a To do or mark it done, search every account at once, see what is unread per network on the bar, and what Wisp's players play with the synced lyrics following the song.",
   "keywords": [
     "inbox",
     "messages",
@@ -237,6 +237,54 @@
           "title": "Its inbox in Wisp"
         }
       ]
+    },
+    "now-playing": {
+      "title": "Now Playing",
+      "description": "What a player Wisp hears from plays (a web player of yours, a phone, a streaming account): the cover, a ticking progress bar, and the synced lyrics around the line playing, following the song; the transport on keys where the player takes it, d to the next player. Opened from Now Playing on a system player, that player's track with Wisp's lyrics.",
+      "kind": "view",
+      "refresh": 5,
+      "keys": [
+        {
+          "keys": "space",
+          "title": "Play or pause"
+        },
+        {
+          "keys": "cmd+right, cmd+left",
+          "title": "Next or previous track"
+        },
+        {
+          "keys": "left, right",
+          "title": "Seek 10 s back or forward"
+        },
+        {
+          "keys": "up, down",
+          "title": "Volume up or down"
+        },
+        {
+          "keys": "s",
+          "title": "Shuffle on or off"
+        },
+        {
+          "keys": "r",
+          "title": "Repeat: all, one, off"
+        },
+        {
+          "keys": "d",
+          "title": "The next player"
+        },
+        {
+          "keys": "cmd+c",
+          "title": "Copy the line playing (the track without lyrics)"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open the track in its player"
+        },
+        {
+          "keys": "f",
+          "title": "Search lrclib when no lyrics were found"
+        }
+      ]
     }
   },
   "states": {
@@ -432,6 +480,73 @@
           "title": "Move the cursor (down, j, k too; a click sets it)"
         }
       ]
+    },
+    "lyrics": {
+      "title": "Lyric line",
+      "description": "The line playing on Wisp's first player, changing on time, hidden while nothing with synced lyrics plays (the track and artist when it has none); the popover is the Now Playing view in a compact layout. Off the strips until you give it a target.",
+      "strip": false,
+      "refresh": {
+        "every": 30,
+        "on": [
+          "show",
+          "wake",
+          "network"
+        ]
+      },
+      "mocks": {
+        "line": {
+          "title": "Synced lyric line",
+          "item": {
+            "icon": "󰚇",
+            "title": "Harbour lights on the water",
+            "tooltip": "The Low Tide - Harbour Lights (Web player)"
+          }
+        },
+        "track": {
+          "title": "No synced lyrics",
+          "item": {
+            "icon": "󰚇",
+            "title": "Harbour Lights · The Low Tide",
+            "tooltip": "The Low Tide - Harbour Lights (Web player)"
+          }
+        },
+        "quiet": {
+          "title": "Nothing playing",
+          "item": {
+            "hidden": true,
+            "empty": {
+              "icon": "󰚇",
+              "tooltip": "Nothing playing on Wisp"
+            }
+          }
+        }
+      },
+      "keys": [
+        {
+          "keys": "space",
+          "title": "Pause or play"
+        },
+        {
+          "keys": "cmd+right",
+          "title": "Next track"
+        },
+        {
+          "keys": "cmd+left",
+          "title": "Previous track"
+        },
+        {
+          "keys": "right",
+          "title": "Seek 10 s forward"
+        },
+        {
+          "keys": "left",
+          "title": "Seek 10 s back"
+        },
+        {
+          "keys": "cmd+c",
+          "title": "Copy the current line (or the track)"
+        }
+      ]
     }
   },
   "links": {
@@ -487,6 +602,8 @@
       "Wisp's search across every account, with from:, in:, is:unread and dates",
       "Each account's state, the ones that need attention first, on the strip's popover and in Wisp Accounts",
       "Follows Wisp's event stream, so the counts and an open conversation move as messages come in",
+      "What Wisp's players play (a web player of yours, a phone, a streaming account) in pal's Now Playing, with play, pause, skip and seek where the player takes them; Spotify's own left to the Spotify extension when it is signed in",
+      "A Now Playing view with the cover and the synced lyrics following the song, and a lyric line for the bar, off until you put it there",
       "Built on Wisp's integration API with a token that acts as you; github.com/zcag/wisp"
     ],
     "permissions": [
@@ -513,6 +630,10 @@
       {
         "file": "4-actions.png",
         "caption": "⌘K on a conversation: read or unread, send a message, To do, tomorrow, waiting on them, done, open in Wisp"
+      },
+      {
+        "file": "5-now-playing.png",
+        "caption": "Now playing: the web player's track with its cover and the synced lyrics around the line playing"
       },
       {
         "file": "bar-menubar.png",
@@ -547,5 +668,8 @@
         "kind": "bar"
       }
     ]
-  }
+  },
+  "controls": [
+    "player"
+  ]
 }
