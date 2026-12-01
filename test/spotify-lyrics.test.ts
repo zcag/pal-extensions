@@ -2,11 +2,12 @@
 // LRC parsing, the line for a position at the boundaries, the lyrics
 // window the view draws, the colour sampler, and the view tree's shape.
 import { describe, expect, test } from "bun:test";
-// jpeg-js is the shared Now Playing code's dependency (shared/package.json), reached by path from here.
-import { encode } from "../shared/node_modules/jpeg-js/index.js";
+// jpeg-js is the extension's own dependency (spotify/package.json), reached by path from here.
+import { encode } from "../spotify/node_modules/jpeg-js/index.js";
 import { checkView } from "../.pal/sdk/src/view.ts";
 import { authorizeUrl, challenge, redirectUri, verifier } from "../spotify/auth.ts";
 import { positionOf, toPlayer, toTrack } from "../spotify/api.ts";
+import { decode } from "../spotify/node_modules/jpeg-js/index.js";
 import { dominant, nearestTag, tintOf } from "../shared/now-playing/color.ts";
 import { currentLine, fromWisp, lineAt, parseLrc } from "../shared/now-playing/lyrics.ts";
 import { cachedLyrics, lyricsFor, useFirst } from "../spotify/lyrics.ts";
@@ -106,10 +107,10 @@ describe("colour", () => {
     const w = 16, h = 16, data = new Uint8Array(w * h * 4);
     for (let i = 0; i < w * h; i++) data.set([40, 80, 200, 255], i * 4);
     const jpg = encode({ width: w, height: h, data }, 90).data;
-    const t = tintOf(new Uint8Array(jpg))!;
+    const t = tintOf(decode, new Uint8Array(jpg))!;
     expect(t.tag).toBe("blue");
     expect(t.chroma).toBeGreaterThan(0.5);
-    expect(tintOf(new Uint8Array([1, 2, 3]))).toBeUndefined();
+    expect(tintOf(decode, new Uint8Array([1, 2, 3]))).toBeUndefined();
   });
 });
 

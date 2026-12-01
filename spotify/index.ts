@@ -34,6 +34,7 @@ import { hostname } from "node:os";
 import { argsForm, bar, controls, effects, errorMessage, extensions, failed, hint, toast, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Effect, type Extension, type Item, type PlayerState, type View } from "@zcag/pal";
 import { EXTENSION, ITEM, NotSignedIn, conf, log, publishSignedIn, signIn, signOut, signedIn, stopListener } from "./auth.ts";
 import { ApiError, Offline, RateLimited, addToPlaylist, api, contains, devices as listDevices, enqueue, like, liked as likedTracks, me, next, pause, play, player, playlistTracks, playlists as myPlaylists, positionOf, previous, queue as readQueue, recent, search as apiSearch, seek, setRepeat, setShuffle, setVolume, toTrack, topArtists, topTracks, transfer, unlike, type Artist, type Album, type Player, type Playlist, type Show, type Track } from "./api.ts";
+import { decode } from "jpeg-js";
 import { tintOf, type Tint } from "../shared/now-playing/color.ts";
 import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
 import { configured as wispConfigured, lyrics as wispLyrics } from "../wisp/api.ts";
@@ -223,7 +224,7 @@ function coverOf(t: Track | undefined): Promise<Cover | undefined> {
       if (!r.ok) throw new Error(`cover ${r.status}`);
       const bytes = new Uint8Array(await r.arrayBuffer());
       const type = r.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-      return (cover = { id: t.id, data: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`, tint: type === "image/jpeg" ? tintOf(bytes) : undefined });
+      return (cover = { id: t.id, data: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`, tint: type === "image/jpeg" ? tintOf(decode, bytes) : undefined });
     })
     .catch((e) => { log(`cover: ${errorMessage(e)}`); return undefined; })
     .finally(() => { if (coverFetch?.p === p) coverFetch = undefined; });

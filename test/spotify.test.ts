@@ -10,7 +10,7 @@
 // the extension's waits (the search debounce, a skip's settle, the 1 Hz
 // tick, the popover's 5 min window) pass with `advance`.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { encode } from "../shared/node_modules/jpeg-js/index.js";
+import { encode } from "../spotify/node_modules/jpeg-js/index.js";
 import { challenge } from "../spotify/auth.ts";
 import { hostname } from "node:os";
 import { Host, stored } from "../.pal/host/test/harness.ts";

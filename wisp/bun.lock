@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "pal-shared",
+      "name": "pal-ext-wisp",
       "dependencies": {
         "jpeg-js": "^0.4.4",
       },

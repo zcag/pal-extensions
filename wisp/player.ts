@@ -22,6 +22,7 @@
 // the core's track and position, the lyrics from Wisp's lookup
 // (`/api/v1/lyrics`), the transport through `media.control`.
 import { bar, controls, errorMessage, extensions, media, state, view as liveView, type Action, type BarCtx, type BarItem, type Ctx, type Effect, type MediaPlayer, type PlayerState, type View } from "@zcag/pal";
+import { decode } from "jpeg-js";
 import { tintOf, type Tint } from "../shared/now-playing/color.ts";
 import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
 import { NOW_VIEW, render as renderNow, type Can, type Layout, type NowState, type Profile, type Status } from "../shared/now-playing/view.ts";
@@ -107,7 +108,7 @@ function coverOf(s: MediaSession | undefined): Promise<Cover | undefined> {
     p = picture(s.art, ART_PX).then((data) => {
       if (!data) return undefined;
       const [head, b64] = data.split(",", 2);
-      return { data, tint: head.includes("image/jpeg") ? tintOf(Buffer.from(b64, "base64")) : undefined };
+      return { data, tint: head.includes("image/jpeg") ? tintOf(decode, Buffer.from(b64, "base64")) : undefined };
     });
     covers.set(s.art, p);
     if (covers.size > 16) covers.delete(covers.keys().next().value!);

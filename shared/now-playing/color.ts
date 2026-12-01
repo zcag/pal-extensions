@@ -1,12 +1,13 @@
 // The cover's dominant colour, and the tag colour nearest to it. The
 // sampler is small on purpose: every pixel of the 300 px cover (the JPEG
-// decoded by jpeg-js, the same bytes the view shows) is binned by hue into 24 buckets,
+// decoded by jpeg-js, the same bytes the view shows; the extension hands
+// the decoder in, since a package carries only its own folder's
+// dependencies) is binned by hue into 24 buckets,
 // weighted by saturation and by not being too dark or too light, and the
 // fullest bucket's mean is the colour. Greys win only when nothing has
 // colour. The view maps it to the nearest of the eight tag colours for
 // what only takes those (the progress bar), so the tint follows the theme
 // where the tokens do.
-import { decode } from "jpeg-js";
 import type { TagColor } from "@zcag/pal";
 
 export type RGB = { r: number; g: number; b: number };
@@ -69,8 +70,11 @@ export function nearestTag(c: RGB): TagColor {
   return tag;
 }
 
-/** A JPEG's dominant colour as a tint; undefined when the bytes are not a JPEG jpeg-js can read. */
-export function tintOf(jpeg: Uint8Array | ArrayBuffer): Tint | undefined {
+/** jpeg-js's `decode`, from the extension's own dependencies. */
+export type Decode = (jpeg: Uint8Array | ArrayBuffer, opts: { useTArray: true; formatAsRGBA: true; maxResolutionInMP: number; maxMemoryUsageInMB: number }) => { data: Uint8Array; width: number; height: number };
+
+/** A JPEG's dominant colour as a tint; undefined when the bytes are not a JPEG `decode` can read. */
+export function tintOf(decode: Decode, jpeg: Uint8Array | ArrayBuffer): Tint | undefined {
   let img: { data: Uint8Array; width: number; height: number };
   try { img = decode(jpeg, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 2, maxMemoryUsageInMB: 64 }); } catch { return undefined; }
   const c = dominant(img.data, 4);
