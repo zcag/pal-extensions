@@ -123,6 +123,11 @@ describe("merging (pure)", () => {
     const now = fromPublished({ ...PLAYING, same: ["ext:spotify"], provider: { key: "now" } }, 0);
     expect(merged({ players: [system, music], system_wide: true }, [now, pub]).players.map((p) => p.id)).toEqual(["ctl:now", "music"]);
     expect(merged({ players: [music], system_wide: true }, [{ ...now, title: "Elsewhere" }, pub]).players.map((p) => p.id)).toEqual(["ctl:now", "ctl:spotify", "music"]);
+    // A tab on this machine: the browser's system row (Chrome's app on macOS, an MPRIS instance on Linux) is the same playback.
+    const tab = fromPublished({ ...PLAYING, same: ["com.google.Chrome", "org.chromium.Chromium"], provider: { key: "now" } }, 0);
+    const chrome: MediaPlayer = { ...spotify, id: "system", name: "Google Chrome", app: "/Applications/Google Chrome.app" };
+    const chromium: MediaPlayer = { ...spotify, id: "chromium.instance42", name: "Chromium", app: null };
+    expect(merged({ players: [chrome, chromium, music], system_wide: true }, [tab]).players.map((p) => p.id)).toEqual(["ctl:now", "music"]);
   });
 
   test("a paused player's position stays where it was read; a playing one's moves along, held at the duration", () => {

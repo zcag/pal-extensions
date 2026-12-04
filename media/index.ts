@@ -78,7 +78,12 @@ const STATE: Record<MediaPlayer["state"], { color: string; tag: string }> = {
 /** A published player's row id: its provider's key behind the prefix. */
 const PUBLISHED = "ctl:";
 /** The system's players a provider's `same` bundle id stands for: the app's own row (`id`), or the system-wide row naming its `.app`. */
-const BUNDLES: Record<string, { id: string; app: string }> = { "com.spotify.client": { id: "spotify", app: "spotify" }, "com.apple.Music": { id: "music", app: "music" } };
+const BUNDLES: Record<string, { id: string; app: string }> = {
+  "com.spotify.client": { id: "spotify", app: "spotify" }, "com.apple.Music": { id: "music", app: "music" },
+  "com.google.Chrome": { id: "chrome", app: "google chrome" }, "com.apple.Safari": { id: "safari", app: "safari" }, "company.thebrowser.Browser": { id: "arc", app: "arc" },
+  "com.brave.Browser": { id: "brave", app: "brave browser" }, "com.microsoft.edgemac": { id: "edge", app: "microsoft edge" }, "org.mozilla.firefox": { id: "firefox", app: "firefox" },
+  "org.chromium.Chromium": { id: "chromium", app: "chromium" },
+};
 
 /** One published player as a row's player: its app and device as the name, the position moved along from when it was read. */
 export function fromPublished(s: Served<"player">, at = now()): Player {
@@ -104,7 +109,7 @@ async function published(): Promise<Player[]> {
  */
 export function merged(np: Playing, pub: Player[]): Playing {
   const same = pub.flatMap((p) => p.ext?.same ?? []).flatMap((b) => BUNDLES[b] ?? []);
-  const dup = (p: Player) => same.some((b) => p.id === b.id || (p.app !== null && p.app.toLowerCase().endsWith(`/${b.app}.app`)));
+  const dup = (p: Player) => same.some((b) => p.id === b.id || p.id.startsWith(`${b.id}.`) || (p.app !== null && p.app.toLowerCase().endsWith(`/${b.app}.app`)));
   const covered = (p: Player) => pub.some((q) => q !== p && q.title === p.title && q.ext?.same.includes(`ext:${p.ext!.key}`));
   return { ...np, players: [...pub.filter((p) => !covered(p)), ...np.players.filter((p) => !dup(p))] };
 }
