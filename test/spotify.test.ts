@@ -729,11 +729,12 @@ describe("spotify, signed in", () => {
       await host.advance(SYNC_MS);
       expect(await h.barAction("spotify", "playing", "queue")).toEqual({ push: { extension: "spotify", palette: "queue" } });
       const refreshed = refreshes.length;
-      await popoverTicks(TICK_WINDOW_MS - TICK_MS);
+      // The window is timed by Date.now(), real time plus the advances, so the seconds this test really takes come off it: tick to 10 s short of its end, then past it.
+      await popoverTicks(TICK_WINDOW_MS - 10 * TICK_MS);
       await quiet();
       expect(refreshes.length).toBe(refreshed);
       expect(h.updates("spotify", "playing").at(-1)!.states).toEqual({ playing: true, loaded: true });
-      await host.advance(2 * TICK_MS);
+      await host.advance(12 * TICK_MS);
       await h.until(() => refreshes.length === refreshed + 1);
       expect(refreshes.at(-1)).toBe("playing");
       await quiet();
