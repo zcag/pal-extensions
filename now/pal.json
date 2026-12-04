@@ -244,6 +244,11 @@
           840,
           780
         ]
+      },
+      {
+        "file": "bar-sketchybar.png",
+        "caption": "On sketchybar: the note in the icon font, the line as the label",
+        "kind": "bar"
       }
     ]
   }

@@ -39,6 +39,7 @@ try {
     shots: {
       "menubar": { target: "menubar", caption: "On the menu bar: the lyric line playing" },
       "popover": { target: "menubar", popover: true, caption: "A click opens the popover: the cover and the track, the bar ticking, the lyrics and the keys" },
+      "sketchybar": { target: "sketchybar", caption: "On sketchybar: the note in the icon font, the line as the label" },
     },
   }, hosts));
   console.log(`now.json, bar-now.json: "${item.title}"`);
