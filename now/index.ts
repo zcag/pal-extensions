@@ -22,6 +22,7 @@
 // The view also shows a system player that media lists (`args.system`):
 // the core's track and position, the lyrics from the server's lookup
 // (`/api/v1/lyrics`), the transport through `media.control`.
+import { hostname } from "node:os";
 import { bar, colors, controls, errorMessage, media, settings, view as liveView, type Action, type BarCtx, type BarItem, type Ctx, type Effect, type Extension, type Item, type MediaPlayer, type PlayerState, type View } from "@zcag/pal";
 import { tintFrom, type Tint } from "../shared/now-playing/color.ts";
 import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
@@ -83,6 +84,19 @@ function positionOf(s: MediaSession, skew = held?.skew ?? 0): number {
 const sessions = (): MediaSession[] => held?.sessions ?? [];
 const artistOf = (s: MediaSession) => (s.track.artists ?? []).join(", ");
 const isSpotify = (s: MediaSession) => s.channel === "spotify" || s.player.toLowerCase() === "spotify";
+const THIS_HOST = hostname().replace(/\.local$/i, "").toLowerCase();
+/** The browsers a session on this machine (a tab a browser extension reports) also plays in, as the system's players see it. */
+const BROWSERS = ["com.google.Chrome", "com.apple.Safari", "company.thebrowser.Browser", "com.brave.Browser", "com.microsoft.edgemac", "org.mozilla.firefox", "org.chromium.Chromium"];
+/**
+ * What else shows this playback (`same`): Spotify's own extension for a
+ * Spotify session; on this machine, the app it plays in too (Spotify's,
+ * else the browser), so media leaves that system row to this item.
+ */
+function sameOf(s: MediaSession): string[] {
+  const here = !!s.device && s.device.toLowerCase() === THIS_HOST;
+  if (isSpotify(s)) return ["ext:spotify", ...(here ? ["com.spotify.client"] : [])];
+  return here ? BROWSERS : [];
+}
 
 // ---- covers -----------------------------------------------------------------------
 
@@ -107,7 +121,7 @@ function playerState(s: MediaSession | undefined): PlayerState | null {
   return {
     device: s.device, app: s.player, state: s.playing ? "playing" : "paused", title: s.track.title, artist: artistOf(s) || undefined, album: s.track.album || undefined,
     artwork: coverOf(s).data, position: positionOf(s) / 1000, at: Date.now(), duration: s.track.durationMs ? s.track.durationMs / 1000 : undefined,
-    palette: PALETTE, item: ITEM, now: true, ...(isSpotify(s) && { same: ["ext:spotify"] }),
+    palette: PALETTE, item: ITEM, now: true, ...(sameOf(s).length && { same: sameOf(s) }),
   };
 }
 

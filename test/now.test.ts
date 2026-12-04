@@ -5,6 +5,7 @@
 // a Spotify session naming the Spotify extension as the same playback, and
 // a system player from media shown with the server's lyrics lookup.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { hostname } from "node:os";
 import type { BarItem, Item, View, ViewNode } from "../.pal/sdk/src/protocol.ts";
 import type { MediaPlayer } from "@zcag/pal";
 import { checkView } from "../.pal/sdk/src/view.ts";
@@ -99,6 +100,19 @@ describe("now", () => {
     mock.calls = [];
     await host.request("controls/run", { extension: X, control: "player", op: "play_pause", args: [] });
     expect(mock.controls()).toEqual([{ session: "3:phone", op: "pause" }]);
+  });
+
+  test("a tab on this machine names the browsers as the same playback, so media leaves their row to this item; Spotify here names its app too", async () => {
+    const here = hostname().replace(/\.local$/i, "");
+    const [web, spotify] = sessions(Date.now());
+    mock.playing = [{ ...web, device: here }];
+    mock.changed();
+    await host.until(() => published()?.device === here, 3000, "the tab published");
+    expect(published()!.same).toEqual(expect.arrayContaining(["com.google.Chrome", "com.apple.Safari", "org.chromium.Chromium"]));
+    mock.playing = [{ ...spotify, device: here }];
+    mock.changed();
+    await host.until(() => published()?.app === "Spotify", 3000, "Spotify here published");
+    expect(published()!.same).toEqual(["ext:spotify", "com.spotify.client"]);
   });
 
   test("a system player from media: its track with the server's lyrics, the transport through the core", async () => {
