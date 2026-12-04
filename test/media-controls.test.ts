@@ -119,6 +119,10 @@ describe("merging (pure)", () => {
     expect(merged({ players: [system, music], system_wide: true }, [pub]).players.map((p) => p.id)).toEqual(["ctl:spotify", "music"]);
     const other = fromPublished({ ...PLAYING, same: ["com.example.player"], provider: { key: "x" } }, 0);
     expect(merged({ players: [system, music], system_wide: true }, [other]).players.map((p) => p.id)).toEqual(["ctl:x", "system", "music"]);
+    // Another extension's player naming Spotify's (`ext:spotify`) on the same song covers it; on another song both stay.
+    const now = fromPublished({ ...PLAYING, same: ["ext:spotify"], provider: { key: "now" } }, 0);
+    expect(merged({ players: [system, music], system_wide: true }, [now, pub]).players.map((p) => p.id)).toEqual(["ctl:now", "music"]);
+    expect(merged({ players: [music], system_wide: true }, [{ ...now, title: "Elsewhere" }, pub]).players.map((p) => p.id)).toEqual(["ctl:now", "ctl:spotify", "music"]);
   });
 
   test("a paused player's position stays where it was read; a playing one's moves along, held at the duration", () => {

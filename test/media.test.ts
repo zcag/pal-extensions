@@ -35,9 +35,9 @@ const calls: { player: string; command: string }[] = [];
 let artworkAsked = 0;
 let host: Host;
 let allowed = true;
-let wisp = false;
+let nowOn = false;
 const coreFor = (asked: () => void) => ({
-  "extensions.list": () => (wisp ? [{ name: "wisp", loaded: true }] : []),
+  "extensions.list": () => (nowOn ? [{ name: "now", loaded: true }] : []),
   "media.now_playing": () => np,
   "media.ask": (p: { player: string }) => { calls.push({ player: p.player, command: "ask" }); return allowed; },
   "media.control": (p: { player: string; command: string }) => { if (p.player === "music" && p.command === "next") throw new Error("Music is not running"); calls.push(p); return null; },
@@ -137,20 +137,20 @@ describe("media", () => {
     expect(await pick("music", "next")).toEqual({ keep: true, toast: { title: "Could not control the player", message: "Music is not running", style: "failure" } });
   });
 
-  test("copy track and open; with Wisp on, a system player's lyrics open in Wisp's Now Playing", async () => {
+  test("copy track and open; with Now playing on, a system player's lyrics open in its view", async () => {
     expect(trackText(spotify)).toBe("New Order - Blue Monday");
     expect(trackText({ ...spotify, artist: null })).toBe("Blue Monday");
     expect(await pick("spotify", "copy")).toEqual({ copy: "New Order - Blue Monday" });
     expect(await pick("spotify", "open")).toEqual({ open: "spotify:track:abc" });
     expect(await pick("music", "open")).toEqual(MAC ? { open: "/System/Applications/Music.app" } : { keep: true });
     expect((await list()).flatMap((r) => r.actions!.map((a) => a.id))).not.toContain("lyrics");
-    wisp = true;
+    nowOn = true;
     await host.advance(30_001);
     const rows = await list();
     expect(rows.find((r) => r.id === "spotify")!.actions!.find((a) => a.id === "lyrics")).toEqual({ id: "lyrics", title: "Lyrics", shortcut: "cmd+l" });
     expect(rows.find((r) => r.id === "firefox.instance1")!.actions!.map((a) => a.id)).not.toContain("lyrics");
-    expect(await pick("spotify", "lyrics")).toEqual({ push: { extension: "wisp", palette: "now-playing", args: { system: "spotify" } } });
-    wisp = false;
+    expect(await pick("spotify", "lyrics")).toEqual({ push: { extension: "now", palette: "now-playing", args: { system: "spotify" } } });
+    nowOn = false;
     await host.advance(30_001);
   });
 

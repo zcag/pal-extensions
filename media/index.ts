@@ -95,11 +95,18 @@ async function published(): Promise<Player[]> {
   try { return (await controls.all("player")).filter((s) => s.state === "playing" || s.state === "paused").map((s) => fromPublished(s)); } catch { return []; }
 }
 
-/** The published players first, then the system's, less the system rows a published one says it duplicates. */
+/**
+ * The published players first, then the system's, less the rows another
+ * published player says it duplicates: a system row by its bundle id
+ * (`com.spotify.client`), another extension's player by `ext:<its key>`
+ * while both show the same title (Now playing's Spotify session over the
+ * Spotify extension's).
+ */
 export function merged(np: Playing, pub: Player[]): Playing {
   const same = pub.flatMap((p) => p.ext?.same ?? []).flatMap((b) => BUNDLES[b] ?? []);
   const dup = (p: Player) => same.some((b) => p.id === b.id || (p.app !== null && p.app.toLowerCase().endsWith(`/${b.app}.app`)));
-  return { ...np, players: [...pub, ...np.players.filter((p) => !dup(p))] };
+  const covered = (p: Player) => pub.some((q) => q !== p && q.title === p.title && q.ext?.same.includes(`ext:${p.ext!.key}`));
+  return { ...np, players: [...pub.filter((p) => !covered(p)), ...np.players.filter((p) => !dup(p))] };
 }
 
 /** The players now: the system's and the published ones, merged. */
@@ -155,8 +162,8 @@ async function control(player: string, action?: string): Promise<Effect> {
   return { keep: true };
 }
 
-/** Wisp's Now Playing shows a system player's track with its lyrics (Wisp's lookup): offered while the Wisp extension is on. */
-const LYRICS = { extension: "wisp", palette: "now-playing" };
+/** The Now playing extension's view shows a system player's track with its lyrics (its server's lookup): offered while that extension is on. */
+const LYRICS = { extension: "now", palette: "now-playing" };
 let lyricsOn: { at: number; on: boolean } | undefined;
 async function lyricsOffered(): Promise<boolean> {
   if (lyricsOn && Date.now() - lyricsOn.at < 30_000) return lyricsOn.on;
@@ -165,7 +172,7 @@ async function lyricsOffered(): Promise<boolean> {
   return on;
 }
 
-/** A player's row (the store fixture builds its rows here too); `lyrics` adds Wisp's lyrics view to a system player with a track. */
+/** A player's row (the store fixture builds its rows here too); `lyrics` adds the Now playing extension's lyrics view to a system player with a track. */
 export async function item(p: Player, lyrics = false): Promise<Item> {
   const idle = !p.title;
   // A row with a state but no track: the app is the title, the position the subtitle.
