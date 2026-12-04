@@ -73,6 +73,12 @@ describe("published players in Now Playing", () => {
     host.itemsShown.add("box/playing");
     // Its own item shows it now: media's falls back to what is left (paused players, hidden by the manifest's rule).
     expect(await render()).toMatchObject({ title: "Blue Monday · New Order", states: { playing: false, app: "Spotify" } });
+    // With "Just the icon": the note alone for that playback, its popover still there.
+    const icon = await host.render("media", "now-playing", { reason: "update", settings: { covered: "icon" } });
+    expect(icon).toMatchObject({ icon: "\uf001", states: { playing: true, app: "YouTube · Living room" } });
+    expect(icon.title).toBeUndefined();
+    expect(icon.menu).toBeDefined();
+    await host.render("media", "now-playing", { reason: "update", settings: { covered: "hide" } });
     host.itemsShown.delete("box/playing");
     await publish(null);
   });

@@ -62,7 +62,7 @@ type Published = { key: string; app?: string; device?: string; palette?: string;
 type Playing = NowPlaying & { stream?: boolean };
 type Settings = { exclude?: string[] };
 /** The `now-playing` item's own settings (`[bar.items."media/now-playing".settings]`). */
-type ItemSettings = { artwork?: boolean };
+type ItemSettings = { artwork?: boolean; covered?: "hide" | "icon" };
 /** `core/media.artwork`: the cover as a data url, and its own size (square or not). */
 type Artwork = { data: string; width: number; height: number };
 type Cover = { id: string; image: string; square: boolean };
@@ -254,6 +254,8 @@ const skipped = (p: Player) => excluded(p) || p.ext?.shown === true;
 const playingForBar = (np: { players: Player[] }) => np.players.find((p) => p.state === "playing" && !skipped(p));
 /** The player the strip follows: the playing one, else the first that is not skipped, paused or idle (the manifest's `paused` rule hides that one unless the user keeps it). */
 const playerForBar = (np: { players: Player[] }) => playingForBar(np) ?? np.players.find((p) => !skipped(p));
+/** A playing player whose own item shows it, kept as the glyph alone when the item's `covered` setting says so. */
+const coveredForBar = (np: { players: Player[] }) => (itemSettings.covered === "icon" ? np.players.find((p) => p.state === "playing" && !excluded(p) && p.ext?.shown) : undefined);
 
 /** The cover a player names by url, as a data url for the popover: fetched or read once per url, the last one kept. Nothing for a picture too large, unreachable or not an image. */
 let fetched: { url: string; data?: string } | undefined;
@@ -337,11 +339,13 @@ const barArtwork = () => itemSettings.artwork === true;
 
 /** The item for the strip's player, its cover fetched; the look remembered for the popover's tick. */
 async function playingItem(np: Playing): Promise<BarItem> {
-  const p = playerForBar(np);
+  const covered = playingForBar(np) ? undefined : coveredForBar(np);
+  const p = covered ?? playerForBar(np);
   const c = p ? await coverOf(p) : undefined;
   const cover = p ? await popoverCover(p, c) : undefined;
   snap = { p, cover, at: now() };
-  return barItem(p, c, barArtwork(), cover, snap.at);
+  const item = barItem(p, c, barArtwork(), cover, snap.at);
+  return covered ? { ...item, icon: BAR_GLYPH, title: undefined } : item;
 }
 
 // ---- the popover's tick -----------------------------------------------------------

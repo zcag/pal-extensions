@@ -88,6 +88,23 @@
           "text": "Show the cover instead of the note on the menu bar strip",
           "description": "Only a square cover; a 24 pt picture of anything else is a smudge. The popover shows the cover either way.",
           "default": false
+        },
+        {
+          "kind": "select",
+          "id": "covered",
+          "label": "Shown by another item",
+          "description": "When what plays is already on the bar in another extension's item (Now playing's lyric line, Spotify's, the Apple TV's): hide this one, or keep the note alone, a click away from the controls.",
+          "options": [
+            {
+              "id": "hide",
+              "title": "Hide"
+            },
+            {
+              "id": "icon",
+              "title": "Just the icon"
+            }
+          ],
+          "default": "hide"
         }
       ],
       "mocks": {
