@@ -10,15 +10,13 @@
 // per network (or per account, or in all) as coloured glyphs on one
 // strip, and its popover (view.ts) is the whole inbox behind tabs. The
 // event stream (live.ts) redraws the bar and an open conversation as
-// messages arrive. Now Playing, the `player` control and the lyric line
-// on the bar are player.ts.
+// messages arrive.
 import { bar, errorMessage, failed, hint, mdEscape, now, preview, settings, state, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View } from "@zcag/pal";
 import * as api from "./api.ts";
 import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures, log, picture, webUrl, type AI, type Account, type Conversation, type Counts, type Message, type Person, type Split } from "./api.ts";
 import { render as renderChat, type ChatState } from "./chat.ts";
 import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
 import * as live from "./live.ts";
-import { PALETTE, LYRIC_ITEM, act as nowAct, controlHandlers, forgetPlayer, lyricItemAction, openView, renderLyricItem, startPlayer, stopPlayer } from "./player.ts";
 import { actions as popActions, avatarColor, current, initial, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
 
 const ITEM = "inbox";
@@ -34,8 +32,7 @@ const POLL_MS = 2000, POLL_ROUNDS = 45;
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 // Another server or token: nothing fetched applies, and the stream follows the new one.
-settings.onChange(() => { drop(); forgetPictures(); forgetNetworks(); forgetPlayer(); live.restart(); startPlayer(); }, EXT);
-startPlayer();
+settings.onChange(() => { drop(); forgetPictures(); forgetNetworks(); live.restart(); }, EXT);
 
 // ---- failures ---------------------------------------------------------------------------------
 
@@ -830,17 +827,9 @@ export default {
       list: (_q, ctx) => guard(() => accountRows(ctx)),
       pick: (id, action) => (id.startsWith("hint:") ? pickHint(id) : { open: action === "inbox" ? `${api.base()}/inbox?account=${id}` : accountUrl(Number(id)) }),
     },
-    [PALETTE]: {
-      title: "Now Playing",
-      view: (ctx) => openView(ctx),
-      pick: (_id, action) => nowAct(action ?? "toggle", "wide"),
-    },
   },
   bar: {
     [ITEM]: { render: renderBar, onAction: (action, ctx) => popAction(action, ctx) },
-    [LYRIC_ITEM]: { render: renderLyricItem, onAction: (action) => lyricItemAction(action) },
   },
-  // The `player` control (docs/design/controls.md): media's Now Playing runs these on the first of Wisp's players.
-  controls: { player: controlHandlers },
-  dispose: () => { stopPlayer(); live.stop(); for (const o of opened.values()) clearTimeout(o.poll); },
+  dispose: () => { live.stop(); for (const o of opened.values()) clearTimeout(o.poll); },
 } satisfies Extension;

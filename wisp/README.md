@@ -3,8 +3,7 @@
 Every inbox you keep in **[Wisp](https://github.com/zcag/wisp)** from pal:
 WhatsApp, Gmail, Slack, Telegram, SMS, Instagram, LinkedIn and X in one list,
 a conversation to read and answer, Wisp's To do and Done on a key, search
-across every account, one bar item that counts unread per network, and what
-Wisp's players play with the synced lyrics following the song.
+across every account, and one bar item that counts unread per network.
 
 Wisp is a self-hosted inbox server: it keeps the connections to each network
 and their read state, sorts conversations into its own views (Inbox, To do,
@@ -115,43 +114,9 @@ your own.
 
 ## Now Playing
 
-Wisp hears from players: a web player of your own, a phone's media
-sessions, a streaming account (Wisp's `/api/v1/player`). What they play
-reaches pal in three places:
-
-- **pal's Now Playing** (the `media` extension) lists it next to the
-  system's players, as the `player` control (`docs/design/controls.md`):
-  play, pause, skip and seek through Wisp, where that player takes them.
-  pal holds one player per extension, so the one listed is Wisp's first
-  (the playing ones come first). **Spotify's own sessions are left to the
-  Spotify extension while it is on and signed in** (its `spotify/signed_in`
-  state): it has the Web API's controls, search, queue and devices, and the
-  same playback twice would be noise. Signed out or not installed, Wisp's
-  Spotify sessions are listed like any other.
-- **Now Playing** (`wisp-now-playing`), a view: the cover, a ticking
-  progress bar, the device and its volume, and the synced lyrics around the
-  line playing, moving up as the song goes on; unsynced lyrics scroll with
-  the position. It is the same view Spotify's lyrics are drawn with. The
-  keys are the transport the player takes, nothing it does not: `space`
-  play or pause, `cmd+right` / `cmd+left` next or previous, `left` /
-  `right` seek 10 s, `up` / `down` volume, `s` shuffle, `r` repeat, `d` the
-  next player (⌘K names them all), `cmd+c` the line playing, `cmd+o` the
-  track in its player, `f` lrclib's search when no lyrics were found.
-  While it is open it is pushed every second, and Wisp's `player.changed`
-  on the event stream reads the players again at once (a lyrics lookup
-  still running is followed by another one when it is done).
-  From pal's Now Playing, `cmd+l` on a system player (Music, a browser)
-  opens this view on it: the track and position from the system, the
-  lyrics from Wisp's lookup (`/api/v1/lyrics`, its LRCLIB matcher and its
-  cache), play, pause and skip through the system as before.
-- **Lyric line** (bar item `wisp/lyrics`): the line playing on Wisp's first
-  player, changed on time, the track and artist when it has no synced
-  lyrics, hidden while nothing plays. Its popover is the Now Playing view in
-  a compact layout. It is **off the strips until you give it a target**
-  (Settings › Bar).
-
-Spotify's lyrics can come from Wisp too: the Spotify extension's **Lyrics
-from** setting.
+What Wisp's players play (Spotify, YouTube on a TV or in a browser, a
+phone, a web player of yours) is the Now playing extension's (`now/`), which
+talks to Wisp's Now API only.
 
 ## Links
 
@@ -165,5 +130,5 @@ from** setting.
 
 The extension follows Wisp's event stream (`/api/v1/events`): a new message,
 a change in the unread total or a To do coming back redraws the bar and any
-open conversation at once; a player changing reads the players again. The bar's own two-minute render is the safety
+open conversation at once. The bar's own two-minute render is the safety
 net; a wake or a network change reconnects the stream.

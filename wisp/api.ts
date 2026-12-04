@@ -8,7 +8,6 @@
 // into data urls, since a view draws `data:` pictures only.
 import { getCACertificates, rootCertificates } from "node:tls";
 import { settings } from "@zcag/pal";
-import type { WispLyrics } from "../shared/now-playing/lyrics.ts";
 
 export const EXT = "wisp";
 export type Split = "network" | "account" | "total";
@@ -135,34 +134,13 @@ export const transcribe = (message: number) => request<void>("POST", `/api/v1/me
 export const react = (message: number, emoji: string) => request<void>("POST", `/api/v1/messages/${message}/react`, undefined, { emoji });
 export const unreact = (message: number, emoji: string) => request<void>("DELETE", `/api/v1/messages/${message}/react`, { emoji });
 
-// ---- Now playing (`/api/v1/player`): what plays on the accounts that report it ----
-
-export type MediaOp = "play" | "pause" | "next" | "previous" | "seek" | "volume" | "shuffle" | "repeat";
-export type MediaTrack = { id?: string; kind?: "track" | "episode" | "ad" | "talk" | string; title: string; artists?: string[]; album?: string; durationMs?: number; art?: string; link?: string };
-/** One player on one device: `key` names it to `control`; the position is `positionMs` at `at`, the server's clock. */
-export type MediaSession = {
-  key: string; id: string; accountId: number; player: string; device?: string; deviceKind?: string; track: MediaTrack; playing: boolean;
-  positionMs: number; at: string; volume?: number; shuffle?: boolean; repeat?: "off" | "all" | "one" | string;
-  from?: { kind: string; name?: string; link?: string }; can: MediaOp[]; art?: string;
-  lyrics?: WispLyrics; lyricsState: "found" | "none" | "looking" | string;
-};
-/** Playing sessions first, then paused ones of the last hour; `now` is the server's clock. */
-export type PlayerView = { sessions: MediaSession[]; now: string };
-export type MediaCommand = { op: MediaOp; positionMs?: number; volume?: number; shuffle?: boolean; repeat?: string };
-
-export const player = () => request<PlayerView>("GET", "/api/v1/player");
-export const control = (session: string, c: MediaCommand) => request<void>("POST", "/api/v1/player/control", undefined, { session, ...c });
-export const refreshPlayer = () => request<void>("POST", "/api/v1/player/refresh");
-/** Wisp's LRCLIB matcher with its long-lived cache; null when it found none. */
-export const lyrics = async (q: { title: string; artist?: string; album?: string; durationMs?: number }) =>
-  (await request<{ lyrics: WispLyrics | null }>("GET", "/api/v1/lyrics", { title: q.title, artist: q.artist, album: q.album, durationMs: q.durationMs && Math.round(q.durationMs) })).lyrics;
 /** Both settings are filled; says nothing about the server answering. */
 export const configured = () => !!base() && !!(conf().token ?? "").trim();
 
 /** The event stream's request (`live.ts` reads it). */
 export const events = (signal: AbortSignal) => {
   const { url, token } = server();
-  return fetch(`${url}/api/v1/events?types=unread.changed,message.new,todo.due,player.changed`, { headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" }, signal, tls: tls() });
+  return fetch(`${url}/api/v1/events?types=unread.changed,message.new,todo.due`, { headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" }, signal, tls: tls() });
 };
 
 // ---- pictures --------------------------------------------------------------------------

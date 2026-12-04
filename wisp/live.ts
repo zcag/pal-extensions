@@ -1,8 +1,7 @@
 // Wisp's event stream (`GET /api/v1/events`, server-sent events): an
 // `unread.changed` on connect and whenever the total moves, a
 // `message.new` for every message that arrives, a `todo.due` when a To do
-// comes back, a `player.changed` when a player Wisp hears from changes.
-// Listeners hear each event; the bar and an open conversation
+// comes back. Listeners hear each event; the bar and an open conversation
 // fetch what they show again. Content is not asked for: the listeners
 // fetch it with the token anyway. A dropped stream reconnects after
 // RETRY_MS; a wake, a network change or new settings reconnect at once.
@@ -14,8 +13,7 @@ const RETRY_MS = 10_000;
 export type Event =
   | { type: "unread.changed"; data: { unread: number } }
   | { type: "message.new"; data: { conversationId: number; accountId: number; channel: string; sender: string; conversationTitle: string } }
-  | { type: "todo.due"; data: { conversationId: number } }
-  | { type: "player.changed"; data: { accountId: number } };
+  | { type: "todo.due"; data: { conversationId: number } };
 
 let abort: AbortController | undefined, identity = "", retry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<(e: Event) => void>();
