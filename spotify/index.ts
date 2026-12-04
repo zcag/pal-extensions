@@ -32,12 +32,12 @@
 // without a poll.
 import { hostname } from "node:os";
 import { argsForm, bar, controls, effects, errorMessage, extensions, failed, hint, toast, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Effect, type Extension, type Item, type PlayerState, type View } from "@zcag/pal";
-import { EXTENSION, ITEM, NotSignedIn, conf, log, publishSignedIn, signIn, signOut, signedIn, stopListener } from "./auth.ts";
+import { EXTENSION, ITEM, NotSignedIn, conf, log, signIn, signOut, signedIn, stopListener } from "./auth.ts";
 import { ApiError, Offline, RateLimited, addToPlaylist, api, contains, devices as listDevices, enqueue, like, liked as likedTracks, me, next, pause, play, player, playlistTracks, playlists as myPlaylists, positionOf, previous, queue as readQueue, recent, search as apiSearch, seek, setRepeat, setShuffle, setVolume, toTrack, topArtists, topTracks, transfer, unlike, type Artist, type Album, type Player, type Playlist, type Show, type Track } from "./api.ts";
 import { decode } from "jpeg-js";
 import { tintOf, type Tint } from "../shared/now-playing/color.ts";
 import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
-import { configured as wispConfigured, lyrics as wispLyrics } from "../wisp/api.ts";
+import { configured as nowConfigured, lyrics as nowLyrics } from "../now/api.ts";
 import { cachedLyrics, lyricsFor, searchUrl, useFirst, type First } from "./lyrics.ts";
 import { NOW_VIEW, QUEUE_ROWS, STATUS_TEXT, clock, render, type Layout, type NowState, type QueueTrack, type Status } from "./view.ts";
 
@@ -161,6 +161,26 @@ function playerState(l: Live): PlayerState | null {
     position: p.progress / 1000, at: p.at, duration: t.duration / 1000, palette: "now-playing", item: ITEM, now: true, ...(mac && { same: ["com.spotify.client"] }),
   };
 }
+
+/**
+ * The song another extension's player shows on a strip as this same
+ * playback (`same: ["ext:spotify"]`, Now playing's Spotify session): while
+ * it does, our item and Now row step aside, so the song is on the bar
+ * once. Read again on every other provider's publish and every render.
+ */
+let elsewhere: string | undefined;
+async function lookElsewhere(): Promise<boolean> {
+  const was = elsewhere;
+  try {
+    elsewhere = (await controls.all("player")).find((s) => s.provider.key !== EXTENSION && s.item_shown === true && s.state === "playing" && (s.same ?? []).includes(`ext:${EXTENSION}`))?.title;
+  } catch { elsewhere = undefined; }
+  return was !== elsewhere;
+}
+const shownElsewhere = (t: Track | undefined) => !!t && elsewhere === t.name;
+controls.onChange((c) => {
+  if (c.control !== "player" || c.provider === EXTENSION) return;
+  void lookElsewhere().then((moved) => { if (moved) bar.refresh(ITEM, EXTENSION).catch(() => {}); });
+}, EXTENSION);
 
 /** The last published state, so a read that only moved the clock along says nothing: a new track, a pause, a device or a jump of 2 s does. */
 let said: { sig: string; pos: number; at: number; playing: boolean } | undefined;
@@ -286,10 +306,9 @@ async function likedOf(t: Track | undefined): Promise<boolean | undefined> {
   try { const [v] = await contains([t.id]); likes.set(t.id, !!v); return !!v; } catch { return undefined; }
 }
 
-/** "Lyrics from" Wisp: its lookup (the Wisp extension's server and token) before lrclib, while the Wisp extension is set up. */
-const WISP: First = { name: "wisp", find: async (k) => fromWisp(await wispLyrics({ title: k.name, artist: k.artist, album: k.album, durationMs: k.duration * 1000 })) };
-useFirst(() => (conf().lyrics_from === "wisp" && wispConfigured() ? WISP : undefined));
-void signedIn().then(publishSignedIn, () => {});
+/** "Lyrics from" the Now server: its lookup (the Now playing extension's server and token) before lrclib, while that extension is set up. */
+const NOW: First = { name: "now", find: async (k) => fromWisp(await nowLyrics({ title: k.name, artist: k.artist, album: k.album, durationMs: k.duration * 1000 })) };
+useFirst(() => (conf().lyrics_from === "now" && nowConfigured() ? NOW : undefined));
 
 const lyricsKey = (t: Track) => ({ id: t.id, name: t.name, artist: t.artist.split(", ")[0] ?? t.artist, album: t.album, duration: t.duration / 1000 });
 /** Asks lrclib for the track's lyrics (once per track); an error leaves them unknown and is logged. */
@@ -422,6 +441,7 @@ function barItem(l: Live, st: NowState): BarItem {
   const menu = { view: render(st) };
   const empty = { icon: G.spotify, tooltip: t ? `${trackText(t)}, paused` : STATUS_TEXT[st.status?.kind ?? "nothing"][0], menu };
   if (!p || !t) return { hidden: true, empty, states: { playing: false, loaded: false } };
+  if (shownElsewhere(t)) return { hidden: true, empty, states: { playing: p.playing, loaded: true } };
   if (!p.playing) return { icon: G.spotify, title: `${t.name} · ${t.artist}`.slice(0, 64), tooltip: `${trackText(t)}, paused`, scroll: { up: "next", down: "previous" }, menu, empty, states: { playing: false, loaded: true } };
   const synced = st.lyrics?.synced;
   const line = synced?.length && lyricsOn ? currentLine(synced, st.position) : undefined;
@@ -447,7 +467,7 @@ function followLyrics(l: Live, st: NowState) {
   if (live !== l) return;
   stopLyricTick();
   const p = l.player, t = p?.track, lines = st.lyrics?.synced;
-  if (!p?.playing || !t || t.kind !== "track" || !lyricsOn || !lines?.length) return;
+  if (!p?.playing || !t || t.kind !== "track" || !lyricsOn || !lines?.length || shownElsewhere(t)) return;
   const next = lines.find((line) => line.at * 1000 > positionOf(p));
   if (!next) return;
   // A small margin avoids landing just before a fractional LRC timestamp.
@@ -492,6 +512,7 @@ async function quietItem(l: Live): Promise<BarItem> {
 
 async function renderBar(ctx: BarCtx): Promise<BarItem> {
   noteSettings(ctx);
+  await lookElsewhere();
   // The timer reads the clock; a `keep` after an action (`update`) takes the patched state; anything else (a show, a wake, the media trigger) asks the API afresh.
   const l = await readLive(ctx.reason === "every" ? SYNC_MS : 0, ctx.reason !== "update" && ctx.reason !== "every");
   if (!l.player?.playing) { stopTick(); stopLyricTick(); return quietItem(l); }
@@ -998,6 +1019,8 @@ export default {
         const l = await readLive(SYNC_MS);
         const p = l.player, t = p?.track;
         if (!p || !t) return [];
+        await lookElsewhere();
+        if (shownElsewhere(t)) return [];
         void tvTarget();
         return [{
           id: "now", name: t.name, subtitle: `${t.artist} · Spotify`, icon: picture(t, G.spotify),

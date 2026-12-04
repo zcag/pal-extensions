@@ -655,6 +655,15 @@ describe("spotify, signed in", () => {
       state.player = { ...held, is_playing: true };
       expect((await h.render("spotify", "playing", { reason: "update", settings: { lyrics: false } })).title).toBe("Weird Fishes/ Arpeggi · Radiohead");
       expect((await h.render("spotify", "playing", { reason: "update" })).title).toBe("Your eyes");
+
+      // Now playing's item shows this same song on a strip (`same: ["ext:spotify"]`): ours and our Now row step aside, and come back once it does not.
+      h.published.set("now\0player", { app: "Spotify", state: "playing", title: "Weird Fishes/ Arpeggi", item: "playing", same: ["ext:spotify"] });
+      h.itemsShown.add("now/playing");
+      expect(await h.render("spotify", "playing", { reason: "update" })).toMatchObject({ hidden: true, states: { playing: true, loaded: true } });
+      expect(((await h.request<{ extension: string; items: unknown[] }[]>("suggest")) ?? []).filter((x) => x.extension === "spotify").flatMap((x) => x.items)).toEqual([]);
+      h.itemsShown.delete("now/playing");
+      expect((await h.render("spotify", "playing", { reason: "update" })).title).toBe("Your eyes");
+      h.published.delete("now\0player");
     });
 
     test("the strip owns a timestamped lyric ticker while closed, and a media render resynchronises its next boundary", async () => {
@@ -800,11 +809,9 @@ describe("spotify, signed in", () => {
     });
   });
 
-  test("sign out forgets the tokens and says signed_in false (Wisp then lists Spotify); listings ask to sign in again", async () => {
-    expect(h.coreCalls.filter((c) => c.method === "states.set").map((c) => c.params)).toContainEqual({ extension: "spotify", name: "signed_in", value: true });
+  test("sign out forgets the tokens; listings ask to sign in again", async () => {
     expect(await pick("commands", "signout")).toMatchObject({ keep: true, toast: { title: "Signed out of Spotify" } });
     expect(stored.get("spotify\0auth")).toBeNull();
-    expect(h.lastCall("states.set")?.params).toEqual({ extension: "spotify", name: "signed_in", value: false });
     expect((await list("playlists", undefined, { refresh: true }))[0].id).toBe("hint:signin");
     expect(await h.render("spotify", "playing", { reason: "show" })).toMatchObject({ hidden: true, empty: { tooltip: "Sign in to Spotify" } });
   });

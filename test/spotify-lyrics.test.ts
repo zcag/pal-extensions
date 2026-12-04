@@ -57,7 +57,7 @@ describe("lrc", () => {
     expect(fromWisp({ synced: false, lines: [{ at: 0, text: "a" }, { at: 0, text: "b" }] })).toEqual({ plain: "a\nb", instrumental: false });
     expect([fromWisp({ synced: false, instrumental: true }), fromWisp({ synced: true, lines: [] }), fromWisp(null)]).toEqual([{ instrumental: true }, null, null]);
     const found = { synced: [{ at: 1, text: "from wisp" }] };
-    useFirst(() => ({ name: "wisp", find: async () => found }));
+    useFirst(() => ({ name: "now", find: async () => found }));
     expect(await lyricsFor({ id: "t1", name: "Song", artist: "Band", album: "", duration: 200 })).toBe(found);
     expect(cachedLyrics("t1")).toBe(found);
     useFirst(() => undefined);
