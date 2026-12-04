@@ -1,0 +1,250 @@
+{
+  "name": "now",
+  "title": "Now playing",
+  "description": "What plays on all your devices from a Now server (Wisp's Now playing): Spotify, YouTube on the TV or in a browser, your phone's players, a web radio, each the same way, with lyrics that follow the song, the line playing on the bar, and the controls.",
+  "keywords": [
+    "now playing",
+    "lyrics",
+    "music",
+    "wisp",
+    "youtube",
+    "spotify"
+  ],
+  "version": "0.1.0",
+  "icon": {
+    "tile": {
+      "glyph": "󰎇",
+      "bg": "#1d6a73"
+    }
+  },
+  "author": "pal",
+  "repo": "bundled",
+  "license": "MIT",
+  "suggests": [
+    "media"
+  ],
+  "controls": [
+    "player"
+  ],
+  "settings": [
+    {
+      "kind": "text",
+      "id": "url",
+      "label": "Now server",
+      "required": true,
+      "description": "The address of the server whose Now playing this shows: your Wisp, as you open it in a browser.",
+      "placeholder": "https://wisp.example.internal",
+      "default": ""
+    },
+    {
+      "kind": "secret",
+      "id": "token",
+      "label": "Token",
+      "required": true,
+      "description": "A token from Wisp's Accounts › Agent tokens. App of yours controls every player as you do; Read + send controls only the players whose account lets agents act; Read only shows. Kept in the OS keychain.",
+      "placeholder": "inbx_...",
+      "default": ""
+    }
+  ],
+  "states": {
+    "playing": {
+      "description": "Something plays on one of your devices",
+      "kind": "boolean"
+    },
+    "loaded": {
+      "description": "A session is on, playing or paused",
+      "kind": "boolean"
+    }
+  },
+  "palettes": {
+    "now-playing": {
+      "title": "Now Playing",
+      "description": "What plays on one of your devices (Spotify, YouTube on the TV or in a browser, your phone, a web player of yours): the cover, a ticking progress bar, where it plays, and the synced lyrics around the line playing, following the song; the transport on keys where the player takes it, d to the next player. Opened from Now Playing on a system player, that player's track with the server's lyrics.",
+      "kind": "view",
+      "refresh": 5,
+      "keys": [
+        {
+          "keys": "space",
+          "title": "Play or pause"
+        },
+        {
+          "keys": "cmd+right, cmd+left",
+          "title": "Next or previous track"
+        },
+        {
+          "keys": "left, right",
+          "title": "Seek 10 s back or forward"
+        },
+        {
+          "keys": "up, down",
+          "title": "Volume up or down"
+        },
+        {
+          "keys": "s",
+          "title": "Shuffle on or off"
+        },
+        {
+          "keys": "r",
+          "title": "Repeat: all, one, off"
+        },
+        {
+          "keys": "d",
+          "title": "The next player"
+        },
+        {
+          "keys": "cmd+c",
+          "title": "Copy the line playing (the track without lyrics)"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open the track in its player"
+        },
+        {
+          "keys": "f",
+          "title": "Search lrclib when no lyrics were found"
+        }
+      ]
+    }
+  },
+  "bar": {
+    "playing": {
+      "title": "Now playing",
+      "description": "The lyric line playing (the track when it has no synced lyrics or \"Lyrics\" is off), whatever device it plays on; muted and off the strip while paused, hidden while nothing plays. The popover is the Now Playing view in a compact layout, ticking while it is up.",
+      "refresh": {
+        "every": 60,
+        "on": [
+          "show",
+          "wake",
+          "network"
+        ]
+      },
+      "mocks": {
+        "lyrics": {
+          "title": "Synced lyric line",
+          "item": {
+            "icon": "󰎇",
+            "title": "Counting boats that never came",
+            "tooltip": "The Low Tide - Harbour Lights (YouTube on Living room)"
+          }
+        },
+        "track": {
+          "title": "No synced lyrics",
+          "item": {
+            "icon": "󰎇",
+            "title": "Harbour Lights · The Low Tide",
+            "tooltip": "The Low Tide - Harbour Lights (YouTube on Living room)"
+          }
+        },
+        "paused": {
+          "title": "Paused or nothing playing",
+          "item": {
+            "hidden": true,
+            "empty": {
+              "icon": "󰎇",
+              "tooltip": "Nothing playing"
+            }
+          }
+        }
+      },
+      "keys": [
+        {
+          "keys": "space",
+          "title": "Pause or play"
+        },
+        {
+          "keys": "cmd+right",
+          "title": "Next track"
+        },
+        {
+          "keys": "cmd+left",
+          "title": "Previous track"
+        },
+        {
+          "keys": "right",
+          "title": "Seek 10 s forward"
+        },
+        {
+          "keys": "left",
+          "title": "Seek 10 s back"
+        },
+        {
+          "keys": "up",
+          "title": "Volume up"
+        },
+        {
+          "keys": "down",
+          "title": "Volume down"
+        },
+        {
+          "keys": "cmd+c",
+          "title": "Copy the current line (or the track)"
+        }
+      ],
+      "rules": [
+        {
+          "id": "paused",
+          "when": "now.loaded and not now.playing",
+          "description": "A session that is paused: off the strip, muted for anyone who keeps it.",
+          "hidden": true,
+          "color": "muted"
+        }
+      ],
+      "settings": [
+        {
+          "kind": "boolean",
+          "id": "lyrics",
+          "label": "Lyrics",
+          "text": "Show the lyric line playing instead of the track name",
+          "description": "Only when the server has synced lyrics for the track; the track name otherwise.",
+          "default": true
+        }
+      ]
+    }
+  },
+  "store": {
+    "tagline": "Everything playing on your devices, with its lyrics, on the bar",
+    "category": "media",
+    "features": [
+      "Every player your Now server sees, one look: Spotify, YouTube on the TV or in a browser, your phone, a web player of yours",
+      "The lyric line playing on the bar, in time with the song, whatever device it plays on",
+      "A Now Playing view with the cover, the progress, where it plays and the synced lyrics following the song; `d` moves to the next player",
+      "Play, pause, skip, seek, the volume, shuffle and repeat on keys, for the players that take them",
+      "Lyrics you set on the server show at once; `cmd+l` on a system player in pal's Now Playing shows its track with the server's lyrics",
+      "Steps in for the Spotify extension's own item while it shows the same song, so nothing is on the bar twice"
+    ],
+    "permissions": [
+      "network",
+      "token"
+    ],
+    "platforms": [
+      "macos",
+      "linux"
+    ],
+    "screenshots": [
+      {
+        "file": "1-now-playing.png",
+        "caption": "The view: the cover, the progress, where it plays, the line playing bright among the lines around it"
+      },
+      {
+        "file": "2-next-player.png",
+        "caption": "d moves to the next player: Spotify on a phone, its lyrics still being looked for, with every key it takes"
+      },
+      {
+        "file": "bar-menubar.png",
+        "caption": "On the menu bar: the lyric line playing",
+        "kind": "bar"
+      },
+      {
+        "file": "bar-popover.png",
+        "caption": "A click opens the popover: the cover and the track, the bar ticking, the lyrics and the keys",
+        "kind": "bar",
+        "box": [
+          264,
+          64,
+          840,
+          760
+        ]
+      }
+    ]
+  }
+}

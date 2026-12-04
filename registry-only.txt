@@ -26,6 +26,7 @@ images
 immich
 make
 maps
+now
 obsidian
 odak
 onepassword
