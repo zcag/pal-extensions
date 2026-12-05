@@ -664,7 +664,7 @@ export function barItem(list: Session[], problem?: string, l?: Limits): BarItem 
 }
 
 /** atc's hubs (the assistant, the guests) are channels, not work: like atc's own page, the bar shows one only while it needs you. */
-const onBar = (s: Session) => s.kind !== "hub" || s.state === "needs-you";
+const onBar = (s: Session) => !s.hidden && (s.kind !== "hub" || s.state === "needs-you");
 const counted = (s: Session) => onBar(s) && !s.parked && !s.app;
 
 /** The counts as states (`atc/needs_you`, `atc/your_turn`, `atc/working`) and the week's share of the plan (`atc/week_used`), for a rule or a state of the user's to compose. */
@@ -751,7 +751,7 @@ export default {
       suggest: async () => {
         const all = await sessions().catch(() => [] as Session[]);
         const hosts = new Set(all.map((s) => s.host)).size > 1;
-        return ordered(all).filter((s) => !s.parked && (s.state === "needs-you" || s.state === "your-turn")).slice(0, 2).map((s) => ({ ...item(s, hosts), section: "Claude" }));
+        return ordered(all).filter((s) => !s.parked && !s.hidden && (s.state === "needs-you" || s.state === "your-turn")).slice(0, 2).map((s) => ({ ...item(s, hosts), section: "Claude" }));
       },
     },
     chat: {

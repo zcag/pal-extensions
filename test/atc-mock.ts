@@ -128,7 +128,7 @@ export class AtcMock {
   stop() { for (const c of this.streams) try { c.close(); } catch { /* gone */ } this.server.stop(true); }
   find(key: string) { return this.sessions.find((s) => s.sessionId === key || s.id === key); }
   /** The stream's next event: the list as it is now. */
-  emit() { const b = `event: sessions\ndata: ${JSON.stringify(this.sessions)}\n\n`; for (const c of this.streams) try { c.enqueue(b); } catch { this.streams.delete(c); } }
+  emit(event = "sessions", data: unknown = this.sessions) { const b = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`; for (const c of this.streams) try { c.enqueue(b); } catch { this.streams.delete(c); } }
   get streaming() { return this.streams.size; }
   posted(path: string) { return this.calls.filter((c) => c.method !== "GET" && c.path === path); }
 
