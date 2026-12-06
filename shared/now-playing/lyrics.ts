@@ -1,8 +1,8 @@
 // Timed lyrics, whoever found them: LRC parsed into lines, the line
-// playing at a position (the last one whose time has come), Wisp's shape
+// playing at a position (the last one whose time has come), the Now server's shape
 // turned into the view's, and the shapes the Now Playing view (view.ts)
-// draws. Spotify fills them from lrclib (spotify/lyrics.ts) or from Wisp;
-// Wisp from its own lookup.
+// draws. Spotify fills them from lrclib (spotify/lyrics.ts) or from the Now server;
+// the Now server from its own lookup.
 export type Line = { /** Seconds. */ at: number; text: string };
 export type Lyrics = { synced?: Line[]; plain?: string; instrumental?: boolean; /** lrclib's record id, for the link. */ id?: number };
 
@@ -44,11 +44,11 @@ export const currentLine = (lines: Line[], t: number): string | undefined => {
   return i < 0 ? undefined : lines[i].text || undefined;
 };
 
-/** Wisp's lyrics (`/api/v1/player`, `/api/v1/lyrics`): lines in ms, synced, or plain with every `at` 0. */
-export type WispLyrics = { synced: boolean; instrumental?: boolean; lines?: { at: number; text: string }[]; source?: string };
+/** A Now server's lyrics (lirik: `/api/v1/player`, `/api/v1/lyrics`): lines in ms, synced, or plain with every `at` 0. */
+export type ServerLyrics = { synced: boolean; instrumental?: boolean; lines?: { at: number; text: string }[]; source?: string };
 
-/** Wisp's shape as the view's: synced lines in seconds, else the plain text; null when there is nothing to show. */
-export function fromWisp(l: WispLyrics | null | undefined): Lyrics | null {
+/** the Now server's shape as the view's: synced lines in seconds, else the plain text; null when there is nothing to show. */
+export function fromServer(l: ServerLyrics | null | undefined): Lyrics | null {
   if (!l) return null;
   const lines = l.lines ?? [];
   if (l.synced && lines.length) return { synced: lines.map((x) => ({ at: x.at / 1000, text: x.text })), instrumental: !!l.instrumental };

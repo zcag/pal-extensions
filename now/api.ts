@@ -1,6 +1,5 @@
-// A Now server's player API, Wisp's Now playing today (its docs/MEDIA.md,
-// "The Now API"), at the same paths once Now playing is a service of its
-// own: the sessions with their lyrics (`/api/v1/player`, and
+// A Now server's player API, lirik's (its docs/API.md, "Now playing"):
+// the sessions with their lyrics (`/api/v1/player`, and
 // `/api/v1/player/live` streaming the same view whole on every change), a
 // command to one session (`/player/control`), a session's cover
 // (`/player/art/<id>?size=N`, fetched with the token into a data url, since
@@ -9,7 +8,7 @@
 // part of the server.
 import { getCACertificates, rootCertificates } from "node:tls";
 import { settings } from "@zcag/pal";
-import type { WispLyrics } from "../shared/now-playing/lyrics.ts";
+import type { ServerLyrics } from "../shared/now-playing/lyrics.ts";
 
 export const EXT = "now";
 export type Conf = { url?: string; token?: string };
@@ -33,12 +32,12 @@ export class ApiError extends Error { constructor(readonly status: number, messa
 
 export type MediaOp = "play" | "pause" | "next" | "previous" | "seek" | "volume" | "shuffle" | "repeat";
 export type MediaTrack = { id?: string; kind?: string; title: string; artists?: string[]; album?: string; durationMs?: number; link?: string };
-/** One player on one device: `key` names it to `control`; the position is `positionMs` at `at`, on the server's clock; `channel` is where it comes from (`spotify`, `player`, ...). */
+/** One player on one device: `key` names it to `control`; the position is `positionMs` at `at`, on the server's clock; `source` is where it comes from (`spotify`, `player`, ...). */
 export type MediaSession = {
-  key: string; id: string; accountId: number; channel?: string; player: string; device?: string; deviceKind?: string; track: MediaTrack; playing: boolean;
+  key: string; id: string; sourceId: number; source?: string; player: string; device?: string; deviceKind?: string; track: MediaTrack; playing: boolean;
   positionMs: number; at: string; volume?: number; shuffle?: boolean; repeat?: string;
   from?: { kind: string; name?: string; link?: string }; can: MediaOp[]; art?: string; artColor?: string;
-  lyrics?: WispLyrics; lyricsState: "found" | "none" | "looking" | string;
+  lyrics?: ServerLyrics; lyricsState: "found" | "none" | "looking" | string;
 };
 export type PlayerView = { sessions: MediaSession[]; now: string };
 export type MediaCommand = { op: MediaOp; positionMs?: number; volume?: number; shuffle?: boolean; repeat?: string };
@@ -79,7 +78,7 @@ export const control = async (session: string, c: MediaCommand) => { await call(
 /** The live view as server-sent events, read by live.ts. */
 export const live = (signal: AbortSignal) => call("/api/v1/player/live", { signal, accept: "text/event-stream" });
 export const lyrics = async (q: { title: string; artist?: string; album?: string; durationMs?: number }) =>
-  ((await (await call("/api/v1/lyrics", { params: { title: q.title, artist: q.artist, album: q.album, durationMs: q.durationMs && Math.round(q.durationMs) } })).json()) as { lyrics: WispLyrics | null }).lyrics;
+  ((await (await call("/api/v1/lyrics", { params: { title: q.title, artist: q.artist, album: q.album, durationMs: q.durationMs && Math.round(q.durationMs) } })).json()) as { lyrics: ServerLyrics | null }).lyrics;
 
 /** A cover path (a session's `art`) as a data url at `px`, fetched once per path and size; undefined for a miss or not a picture. */
 const pictures = new Map<string, Promise<string | undefined>>();

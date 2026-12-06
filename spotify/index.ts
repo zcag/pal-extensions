@@ -36,7 +36,7 @@ import { EXTENSION, ITEM, NotSignedIn, conf, log, signIn, signOut, signedIn, sto
 import { ApiError, Offline, RateLimited, addToPlaylist, api, contains, devices as listDevices, enqueue, like, liked as likedTracks, me, next, pause, play, player, playlistTracks, playlists as myPlaylists, positionOf, previous, queue as readQueue, recent, search as apiSearch, seek, setRepeat, setShuffle, setVolume, toTrack, topArtists, topTracks, transfer, unlike, type Artist, type Album, type Player, type Playlist, type Show, type Track } from "./api.ts";
 import { decode } from "jpeg-js";
 import { tintOf, type Tint } from "../shared/now-playing/color.ts";
-import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
+import { currentLine, fromServer, type Lyrics } from "../shared/now-playing/lyrics.ts";
 import { configured as nowConfigured, lyrics as nowLyrics } from "../now/api.ts";
 import { cachedLyrics, lyricsFor, searchUrl, useFirst, type First } from "./lyrics.ts";
 import { NOW_VIEW, QUEUE_ROWS, STATUS_TEXT, clock, render, type Layout, type NowState, type QueueTrack, type Status } from "./view.ts";
@@ -307,7 +307,7 @@ async function likedOf(t: Track | undefined): Promise<boolean | undefined> {
 }
 
 /** "Lyrics from" the Now server: its lookup (the Now playing extension's server and token) before lrclib, while that extension is set up. */
-const NOW: First = { name: "now", find: async (k) => fromWisp(await nowLyrics({ title: k.name, artist: k.artist, album: k.album, durationMs: k.duration * 1000 })) };
+const NOW: First = { name: "now", find: async (k) => fromServer(await nowLyrics({ title: k.name, artist: k.artist, album: k.album, durationMs: k.duration * 1000 })) };
 useFirst(() => (conf().lyrics_from === "now" && nowConfigured() ? NOW : undefined));
 
 const lyricsKey = (t: Track) => ({ id: t.id, name: t.name, artist: t.artist.split(", ")[0] ?? t.artist, album: t.album, duration: t.duration / 1000 });

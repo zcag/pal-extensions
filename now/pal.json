@@ -1,12 +1,12 @@
 {
   "name": "now",
   "title": "Now playing",
-  "description": "What plays on all your devices from a Now server (Wisp's Now playing): Spotify, YouTube on the TV or in a browser, your phone's players, a web radio, each the same way, with lyrics that follow the song, the line playing on the bar, and the controls.",
+  "description": "What plays on all your devices from a Now server (lirik): Spotify, YouTube on the TV or in a browser, your phone's players, a web radio, each the same way, with lyrics that follow the song, the line playing on the bar, and the controls.",
   "keywords": [
     "now playing",
     "lyrics",
     "music",
-    "wisp",
+    "lirik",
     "youtube",
     "spotify"
   ],
@@ -32,8 +32,8 @@
       "id": "url",
       "label": "Now server",
       "required": true,
-      "description": "The address of the server whose Now playing this shows: your Wisp, as you open it in a browser.",
-      "placeholder": "https://wisp.example.internal",
+      "description": "The address of the server whose Now playing this shows: your lirik, as you open it in a browser.",
+      "placeholder": "https://lirik.example.internal",
       "default": ""
     },
     {
@@ -41,7 +41,7 @@
       "id": "token",
       "label": "Token",
       "required": true,
-      "description": "A token from Wisp's Accounts › Agent tokens. App of yours controls every player as you do; Read + send controls only the players whose account lets agents act; Read only shows. Kept in the OS keychain.",
+      "description": "A token from lirik's Settings › API tokens (or lirik token NAME on the server). Kept in the OS keychain.",
       "placeholder": "inbx_...",
       "default": ""
     }

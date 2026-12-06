@@ -3,20 +3,16 @@
 What plays on every device your **Now server** hears from, in pal, each the
 same way: Spotify on any device, YouTube on the TV or in a browser, your
 phone's players, a web player of your own. The server is
-[Wisp](https://github.com/zcag/wisp)'s Now playing today; the extension
-talks only to its Now API (`/api/v1/player*` and `/api/v1/lyrics`, Wisp's
-`docs/MEDIA.md`), the part meant to become a service of its own, so moving
-to that service is a new address under Settings and nothing else.
+[lirik](https://github.com/zcag/lirik); the extension talks only to its
+API (`/api/v1/player*` and `/api/v1/lyrics`, lirik's `docs/API.md`).
 
 ## Setup
 
 Settings › Extensions › Now playing:
 
 - **Now server**: the server's address, as you open it in a browser.
-- **Token**: a token from Wisp's Accounts › Agent tokens. *App of yours*
-  controls every player as you would; *Read + send* controls only the
-  players whose account lets agents act; *Read only* shows and controls
-  nothing.
+- **Token**: a token from lirik's Settings › API tokens (or `lirik token
+  NAME` on the server).
 
 ## What it gives
 
@@ -46,7 +42,7 @@ Settings › Extensions › Now playing:
   (the playing ones come first).
 
 Lyrics come from the server: a player's own, its LRCLIB lookup, or lyrics
-you set there (Wisp's `PUT /api/v1/lyrics`), which show at once.
+you set there (lirik's `PUT /api/v1/lyrics`), which show at once.
 
 ## With the Spotify extension
 

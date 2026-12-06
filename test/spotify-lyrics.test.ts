@@ -9,7 +9,7 @@ import { authorizeUrl, challenge, redirectUri, verifier } from "../spotify/auth.
 import { positionOf, toPlayer, toTrack } from "../spotify/api.ts";
 import { decode } from "../spotify/node_modules/jpeg-js/index.js";
 import { dominant, nearestTag, tintOf } from "../shared/now-playing/color.ts";
-import { currentLine, fromWisp, lineAt, parseLrc } from "../shared/now-playing/lyrics.ts";
+import { currentLine, fromServer, lineAt, parseLrc } from "../shared/now-playing/lyrics.ts";
 import { cachedLyrics, lyricsFor, useFirst } from "../spotify/lyrics.ts";
 import { actions, clock, render, window as lyricWindow, type NowState } from "../spotify/view.ts";
 
@@ -52,11 +52,11 @@ describe("lrc", () => {
     expect(parseLrc("no tags here\n")).toEqual([]);
   });
 
-  test("Wisp's lyrics: synced lines in ms to seconds, plain lines to text, nothing to null; with Lyrics from Wisp they are asked first and kept apart from lrclib's", async () => {
-    expect(fromWisp({ synced: true, lines: [{ at: 12_400, text: "a" }, { at: 18_900, text: "" }] })).toEqual({ synced: [{ at: 12.4, text: "a" }, { at: 18.9, text: "" }], instrumental: false });
-    expect(fromWisp({ synced: false, lines: [{ at: 0, text: "a" }, { at: 0, text: "b" }] })).toEqual({ plain: "a\nb", instrumental: false });
-    expect([fromWisp({ synced: false, instrumental: true }), fromWisp({ synced: true, lines: [] }), fromWisp(null)]).toEqual([{ instrumental: true }, null, null]);
-    const found = { synced: [{ at: 1, text: "from wisp" }] };
+  test("the Now server's lyrics: synced lines in ms to seconds, plain lines to text, nothing to null; with Lyrics from the Now server they are asked first and kept apart from lrclib's", async () => {
+    expect(fromServer({ synced: true, lines: [{ at: 12_400, text: "a" }, { at: 18_900, text: "" }] })).toEqual({ synced: [{ at: 12.4, text: "a" }, { at: 18.9, text: "" }], instrumental: false });
+    expect(fromServer({ synced: false, lines: [{ at: 0, text: "a" }, { at: 0, text: "b" }] })).toEqual({ plain: "a\nb", instrumental: false });
+    expect([fromServer({ synced: false, instrumental: true }), fromServer({ synced: true, lines: [] }), fromServer(null)]).toEqual([{ instrumental: true }, null, null]);
+    const found = { synced: [{ at: 1, text: "from the server" }] };
     useFirst(() => ({ name: "now", find: async () => found }));
     expect(await lyricsFor({ id: "t1", name: "Song", artist: "Band", album: "", duration: 200 })).toBe(found);
     expect(cachedLyrics("t1")).toBe(found);

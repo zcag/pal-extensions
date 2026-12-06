@@ -1,6 +1,6 @@
 // The Now Playing / lyrics view as a render tree (`View` in `@zcag/pal`),
 // pure (the fixtures render made-up states with this same function), shared
-// by Spotify and Wisp. Two layouts, `wide` for the panel (the cover at the
+// by Spotify and the Now server. Two layouts, `wide` for the panel (the cover at the
 // left, the lyrics beside it, three lines either side of the one playing)
 // and `compact` for the bar popover (420 wide, `ctx.compact`: the cover
 // top-left with the titles beside it, a slim progress bar, the line

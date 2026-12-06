@@ -2,7 +2,7 @@
 // album and duration, then `/api/search` by track and artist with the
 // closest duration when the exact lookup has nothing; LRC parsed into
 // timed lines (shared/now-playing/lyrics.ts). With "Lyrics from" set to
-// Wisp, Wisp's lookup is asked first (`useFirst`) and lrclib only when it
+// the Now server, its lookup is asked first (`useFirst`) and lrclib only when it
 // has nothing or cannot be reached. One in-memory cache per track id and
 // source, misses included, so a track asks once per run. `PAL_LRCLIB`
 // points the tests at a mock.

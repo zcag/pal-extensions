@@ -1,4 +1,4 @@
-// What plays on every device a Now server hears from (Wisp's Now playing
+// What plays on every device a Now server hears from (lirik's Now playing
 // today: Spotify, YouTube on a TV or in a browser, a phone's players, a web
 // player of your own), each the same way, as four things: the bar item
 // `playing` (the lyric line playing, else the track; hidden while nothing
@@ -25,7 +25,7 @@
 import { hostname } from "node:os";
 import { bar, colors, controls, errorMessage, media, settings, view as liveView, type Action, type BarCtx, type BarItem, type Ctx, type Effect, type Extension, type Item, type MediaPlayer, type PlayerState, type View } from "@zcag/pal";
 import { tintFrom, type Tint } from "../shared/now-playing/color.ts";
-import { currentLine, fromWisp, type Lyrics } from "../shared/now-playing/lyrics.ts";
+import { currentLine, fromServer, type Lyrics } from "../shared/now-playing/lyrics.ts";
 import { NOW_VIEW, clock, render as renderNow, type Can, type Layout, type NowState, type Profile, type Status } from "../shared/now-playing/view.ts";
 import * as api from "./api.ts";
 import { EXT, NotSetUp, Unreachable, configured, log, picture, type MediaSession, type PlayerView } from "./api.ts";
@@ -83,7 +83,7 @@ function positionOf(s: MediaSession, skew = held?.skew ?? 0): number {
 
 const sessions = (): MediaSession[] => held?.sessions ?? [];
 const artistOf = (s: MediaSession) => (s.track.artists ?? []).join(", ");
-const isSpotify = (s: MediaSession) => s.channel === "spotify" || s.player.toLowerCase() === "spotify";
+const isSpotify = (s: MediaSession) => s.source === "spotify" || s.player.toLowerCase() === "spotify";
 const THIS_HOST = hostname().replace(/\.local$/i, "").toLowerCase();
 /** The browsers a session on this machine (a tab a browser extension reports) also plays in, as the system's players see it. */
 const BROWSERS = ["com.google.Chrome", "com.apple.Safari", "company.thebrowser.Browser", "com.brave.Browser", "com.microsoft.edgemac", "org.mozilla.firefox", "org.chromium.Chromium"];
@@ -183,7 +183,7 @@ const capsOf = (s: MediaSession): Can => {
 };
 
 const REPEAT: Record<string, NowState["repeat"]> = { all: "context", one: "track" };
-const lyricsOf = (s: MediaSession): Lyrics | null | undefined => (s.lyricsState === "looking" ? undefined : s.lyricsState === "none" ? null : fromWisp(s.lyrics));
+const lyricsOf = (s: MediaSession): Lyrics | null | undefined => (s.lyricsState === "looking" ? undefined : s.lyricsState === "none" ? null : fromServer(s.lyrics));
 
 function profile(others: MediaSession[], open?: string, extra: Action[] = []): Profile {
   return {
@@ -238,7 +238,7 @@ function systemLyricsOf(p: MediaPlayer): Promise<Lyrics | null | undefined> {
   let l = systemLyrics.get(k);
   if (!l) {
     l = api.lyrics({ title: p.title ?? "", artist: p.artist ?? undefined, album: p.album ?? undefined, durationMs: p.duration ? p.duration * 1000 : undefined })
-      .then(fromWisp, (e) => { log(`lyrics: ${errorMessage(e)}`); systemLyrics.delete(k); return undefined; });
+      .then(fromServer, (e) => { log(`lyrics: ${errorMessage(e)}`); systemLyrics.delete(k); return undefined; });
     systemLyrics.set(k, l);
     if (systemLyrics.size > 32) systemLyrics.delete(systemLyrics.keys().next().value!);
   }

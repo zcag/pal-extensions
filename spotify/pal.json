@@ -47,7 +47,7 @@
       "kind": "select",
       "id": "lyrics_from",
       "label": "Lyrics from",
-      "description": "Where the lyrics view and the lyric line on the bar find the words: lrclib.net, or first the Now server the Now playing extension is set up with (Wisp's lookup keeps what it found for months, and lyrics you set there win), lrclib still asked when it has none or is away.",
+      "description": "Where the lyrics view and the lyric line on the bar find the words: lrclib.net, or first the Now server the Now playing extension is set up with (lirik's lookup keeps what it found for months, and lyrics you set there win), lrclib still asked when it has none or is away.",
       "options": [
         {
           "id": "lrclib",
@@ -450,7 +450,7 @@
       "Your playlists, liked songs, recently played, top tracks, devices and the queue",
       "Play on the TV in one key: the song carries on there from where it was, and with Apple TV installed pal opens Spotify on the TV first",
       "Synced lyrics around the line playing, with the cover, progress and playback on keys",
-      "Lyrics from lrclib, or from your Now server (Wisp) first with lrclib as the fallback",
+      "Lyrics from lrclib, or from your Now server (lirik) first with lrclib as the fallback",
       "Play, pause, skip and like from the root, plus a row for each pinned playlist",
       "A bar item with the track or the lyric line playing"
     ],

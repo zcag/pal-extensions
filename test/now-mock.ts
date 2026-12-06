@@ -7,7 +7,7 @@
 // is a 401. The songs and their words are invented.
 import { now } from "../.pal/sdk/src/clock.ts";
 import type { MediaSession } from "../now/api.ts";
-import type { WispLyrics } from "../shared/now-playing/lyrics.ts";
+import type { ServerLyrics } from "../shared/now-playing/lyrics.ts";
 
 export const TOKEN = "inbx_test";
 export const ART = "/api/v1/player/art/9f2c";
@@ -16,10 +16,10 @@ const COVER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect
 export const LRC_LINES = [{ at: 12_400, text: "Harbour lights on the water" }, { at: 18_900, text: "Counting boats that never came" }, { at: 25_300, text: "You said the tide would carry us" }, { at: 31_800, text: "Somewhere past the salt and static" }, { at: 38_200, text: "So I wait where the gulls are" }, { at: 44_600, text: "With a coat that smells of rain" }, { at: 51_100, text: "And the radio keeps playing" }, { at: 57_500, text: "Someone else's song again" }, { at: 64_000, text: "Harbour lights, harbour lights" }];
 /** The web player first, then Spotify's phone, as the server orders them when both play. */
 export const sessions = (at: number): MediaSession[] => [
-  { key: "7:tab", id: "tab", accountId: 7, channel: "player", player: "Web player", device: "Desk", deviceKind: "computer", playing: true, positionMs: 47_200, at: new Date(at).toISOString(), can: ["play", "pause", "next", "previous"], volume: 40, repeat: "all",
+  { key: "7:tab", id: "tab", sourceId: 7, source: "player", player: "Web player", device: "Desk", deviceKind: "computer", playing: true, positionMs: 47_200, at: new Date(at).toISOString(), can: ["play", "pause", "next", "previous"], volume: 40, repeat: "all",
     track: { id: "h1", title: "Harbour Lights", artists: ["The Low Tide"], album: "Salt & Static", durationMs: 254_000, link: "https://radio.example/h1" }, art: ART, artColor: "#e8663a",
     lyrics: { synced: true, lines: LRC_LINES, source: "lrclib" }, lyricsState: "found" },
-  { key: "3:phone", id: "phone", accountId: 3, channel: "spotify", player: "Spotify", device: "Pixel", deviceKind: "phone", playing: true, positionMs: 30_000, at: new Date(at).toISOString(), can: ["play", "pause", "next", "previous", "seek", "volume", "shuffle", "repeat"],
+  { key: "3:phone", id: "phone", sourceId: 3, source: "spotify", player: "Spotify", device: "Pixel", deviceKind: "phone", playing: true, positionMs: 30_000, at: new Date(at).toISOString(), can: ["play", "pause", "next", "previous", "seek", "volume", "shuffle", "repeat"],
     track: { id: "sp1", title: "Night Bus", artists: ["Orbit Club"], album: "Late", durationMs: 305_000, link: "https://open.spotify.com/track/sp1" }, lyricsState: "looking" },
 ];
 
@@ -29,7 +29,7 @@ export class NowMock {
   /** What the player view holds; `at` is the moment the positions were read. */
   playing: MediaSession[] = [];
   /** What `/api/v1/lyrics` answers, by title. */
-  lyrics: Record<string, WispLyrics | null> = {};
+  lyrics: Record<string, ServerLyrics | null> = {};
   private streams = new Set<ReadableStreamDefaultController<string>>();
 
   constructor() {
