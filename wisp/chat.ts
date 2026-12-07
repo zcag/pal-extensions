@@ -6,14 +6,14 @@
 // inline, other attachments as badges, reactions under the text, a mail's
 // subject over its body. The search row is the message field the whole
 // time (where the account lets you send), so typing and Enter sends; the
-// other keys are modifier combos for that reason. Wisp's summary leads,
-// a card under the header; a suggested reply fills the field; a voice
-// message shows its transcript. `cmd+up` and `cmd+down` walk a cursor over
+// other keys are modifier combos for that reason. A reply left as a draft
+// in Wisp fills the field, with who drafted it over it; a voice message
+// shows its transcript. `cmd+up` and `cmd+down` walk a cursor over
 // the messages (`selected`) for `cmd+r`, a reply to that message, and
 // `cmd+shift+e`, a reaction. The tree is cut at a node budget from the
 // newest message back.
 import { column, dayName, keyHint, row, text, truncate, type Action, type TagColor, type View, type ViewNode } from "@zcag/pal";
-import type { AI, Conversation, Message } from "./api.ts";
+import type { Conversation, Draft, Message } from "./api.ts";
 import { GLYPH, LABEL, isTodo, line, short, until } from "./data.ts";
 import { avatarColor, initial } from "./view.ts";
 
@@ -37,17 +37,16 @@ export type ChatState = {
   now: number;
   compact?: boolean;
   problem?: string;
-  /** Wisp's summary and suggested reply for it, when Wisp has a model. */
-  ai?: AI;
+  /** The reply kept as a draft for it in Wisp. */
+  draft?: Draft;
   /** The message the cursor is on, by id. */
   cursor?: number;
   /** The message the next send replies to. */
   replyTo?: Message;
-  /** What the field holds: a suggested reply put there. */
+  /** What the field holds: the draft put there. */
   fill?: string;
 };
 
-const pending = (r?: { state: string }) => r?.state === "queued" || r?.state === "running";
 const AUDIO = new Set(["voice", "audio"]);
 /** A voice or audio message without its words yet: a click on it asks for them. */
 const untranscribed = (m: Message) => !m.transcript && m.attachments.some((a) => AUDIO.has(a.kind));
@@ -85,19 +84,6 @@ function header(st: ChatState): ViewNode[] {
     ], { key: "head", gap: 2, minHeight: 36 }),
     { type: "divider", key: "rule-top" },
   ];
-}
-
-function summaryNode(st: ChatState): ViewNode[] {
-  const x = st.ai?.summary;
-  if (!x) return [];
-  if (!x.text) return [text(pending(x) ? "Summarizing…" : `No summary: ${x.error || x.state}`, { key: "summary", size: "xs", color: "faint" })];
-  return [row([
-    text(GLYPH.summary, { style: "glyph", size: "md", color: "accent", width: 20, align: "center" }),
-    column([
-      text(pending(x) ? "Summary · a newer one is on its way" : x.stale ? "Summary · newer messages came after it" : "Summary", { key: "h", size: "xs", weight: "semibold", color: "muted" }),
-      ...paragraphs(x.text).slice(0, 6).map((t, j) => text(t, { key: `s${j}`, size: "sm" })),
-    ], { key: "c", gap: 1, grow: true }),
-  ], { key: "summary", surface: "elevated", radius: true, padding: 2, gap: 2, align: "start", transition: { enter: "fade", exit: "fade" } })];
 }
 
 function attachments(m: Message, st: ChatState): ViewNode[] {
@@ -148,7 +134,7 @@ function dayLine(t: string, ref: number): string {
 
 function replyingNode(st: ChatState): ViewNode[] {
   const out: ViewNode[] = [];
-  if (pending(st.ai?.draft)) out.push(text("Writing a suggested reply…", { key: "drafting", size: "xs", color: "faint" }));
+  if (st.draft?.by && st.fill === st.draft.text) out.push(text(`Drafted by ${st.draft.by}: read it before you send`, { key: "drafted", size: "xs", color: "faint" }));
   const m = st.replyTo;
   if (m) out.push(row([
     text(GLYPH.reply, { style: "glyph", size: "sm", color: "accent", width: 16, align: "center" }),
@@ -178,10 +164,6 @@ export function actions(st: ChatState): Action[] {
     { id: "web", title: "Open in Wisp", shortcut: "cmd+o" },
     { id: "copy-last", title: "Copy the last message", shortcut: "cmd+shift+c" },
     ...(st.more ? [{ id: "older", title: "Older messages", shortcut: "cmd+[" }] : []),
-    ...(st.ai?.available ? [
-      { id: "ask-summary", title: st.ai.summary?.text ? "Summarize again" : "Summarize", shortcut: "cmd+shift+s" },
-      ...(st.canSend ? [{ id: "ask-draft", title: "Suggest a reply", shortcut: "cmd+shift+d" }] : []),
-    ] : []),
     ...(st.messages.length ? [
       { id: "prev-message", title: "Previous message", shortcut: "cmd+up" },
       { id: "next-message", title: "Next message", shortcut: "cmd+down" },
@@ -207,7 +189,7 @@ export function render(st: ChatState): View {
     used += n;
     body.unshift(...nodes);
   }
-  const kids: ViewNode[] = [...head, ...summaryNode(st)];
+  const kids: ViewNode[] = [...head];
   if (cut || st.more) kids.push(text(cut ? `${cut} earlier messages are not drawn; Wisp has them all (cmd+o)` : "Older messages: cmd+[", { key: "earlier", size: "xs", color: "faint", align: "center" }));
   if (st.problem) kids.push(text(st.problem, { key: "problem", size: "sm", color: "destructive" }));
   else if (!body.length) kids.push(text("No messages yet", { key: "none", style: "muted", size: "sm", align: "center" }));

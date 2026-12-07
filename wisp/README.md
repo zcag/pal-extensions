@@ -59,10 +59,9 @@ through Wisp's outbox (its undo delay applies). Opening it marks it read, as
 in Wisp (the **Opening reads** setting turns that off). New messages arrive
 as they come. `cmd+[` loads older ones.
 
-Where Wisp has a model, its summary of the conversation is a card on top
-(saying when newer messages came after it), `cmd+shift+s` asks for a fresh
-one, and `cmd+shift+d` asks for a suggested reply, which fills the message
-field when it is ready to edit or send. A voice message shows its words once
+A reply kept as a draft in Wisp for the conversation (one you started there,
+or one an agent left, named over the field) fills the message field, to edit
+or send; sending it clears the draft in Wisp. A voice message shows its words once
 transcribed; a click on one without them asks for them. `cmd+up` and
 `cmd+down` move a cursor over the messages; `cmd+r` replies to the one under
 it (a line over the field says to whom, `cmd+backspace` or Escape stops),

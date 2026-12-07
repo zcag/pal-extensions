@@ -2,7 +2,7 @@
 // (tabs, sections, the field, the budget), then the extension through the
 // harness against wisp-mock.ts: the inbox palette's views and its writes,
 // the pane, the conversation (read on open, send, the field put back,
-// photos inline; Wisp's summary, a suggested reply into the field, a reply
+// photos inline; a reply left as a draft in the field, a reply
 // to one message, a reaction, a transcript), Conversations and New Message,
 // search, accounts, the bar's strip per network, account
 // or in all with a due To do and the for-you fact, its popover keys, the
@@ -13,7 +13,7 @@ import { MAX_ROWS, READ_SHOWN, render as renderPopover, visible, type PopRow, ty
 import type { Item, View, ViewNode } from "../.pal/sdk/src/protocol.ts";
 import { checkView } from "../.pal/sdk/src/view.ts";
 import { Host } from "../.pal/host/test/harness.ts";
-import { ADA, DESIGN, DRAFT, FAMILY, GRACE, KARGO, LEASE, Q4, RELEASES, SUMMARY, T0, TOKEN, TOM, WispMock, conversations, iso, messages } from "./wisp-mock.ts";
+import { ADA, DESIGN, DRAFT, FAMILY, GRACE, KARGO, LEASE, Q4, RELEASES, T0, TOKEN, TOM, WispMock, conversations, iso, messages } from "./wisp-mock.ts";
 
 const X = "wisp";
 const nodes = (n: ViewNode): ViewNode[] => [n, ...("children" in n && n.children ? n.children.flatMap(nodes) : [])];
@@ -172,17 +172,14 @@ describe("wisp", () => {
     expect((await view()).id).toBe(String(ADA));
   });
 
-  test("conversation extras: the summary on top, a suggested reply into the field, a reply to one message, a reaction, a voice message's words", async () => {
+  test("conversation extras: a reply left as a draft in the field, a reply to one message, a reaction, a voice message's words", async () => {
     mock.reset();
+    mock.drafts = [{ id: 1, conversationId: ADA, text: DRAFT, by: "helper" }];
     host.viewShown(X, { palette: "conversation" }, String(ADA));
     const v = await view({ id: ADA });
-    expect(texts(v)).toEqual(expect.arrayContaining(["Summary", SUMMARY]));
-    expect((await host.detail(X, "inbox", String(ADA))).markdown).toContain(`**Summary**`);
-    // Asked, queued, then made: the field takes it.
-    const asked = await host.pick(X, "conversation", String(ADA), "ask-draft");
-    expect(texts(asked.view as View)).toContain("Writing a suggested reply…");
-    await host.advanceUntil(2000, () => host.viewUpdates(X, { palette: "conversation" }).some((u) => (u.spec as View).input?.value === DRAFT), "the draft in the field");
-    // The cursor on Ada's first message, a reply to it, sent with replyTo; the draft is forgotten.
+    expect(v.input?.value).toBe(DRAFT);
+    expect(texts(v)).toContain("Drafted by helper: read it before you send");
+    // The cursor on Ada's first message, a reply to it, sent with replyTo; the draft goes with the send.
     await host.pick(X, "conversation", String(ADA), "prev-message");
     const back = await host.pick(X, "conversation", String(ADA), "prev-message");
     expect(nodes((back.view as View).tree).find((n) => n.selected)!.key).toBe("m3");
@@ -191,7 +188,7 @@ describe("wisp", () => {
     expect(texts(r.view as View)).toContain("Replying to Ada Lindqvist: I will");
     await host.pick(X, "conversation", String(ADA), "send", { values: { input: DRAFT } });
     expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: DRAFT, replyTo: 3 });
-    expect(mock.posted(`/api/v1/conversations/${ADA}/draft`).map((c) => c.method)).toEqual(["POST", "DELETE"]);
+    expect(mock.drafts).toEqual([]);
     // A reaction through its form; a voice message transcribed and drawn.
     expect((await host.pick(X, "conversation", String(ADA), "react")).form!.fields[0].id).toBe("emoji");
     expect(await host.pick(X, "conversation", String(ADA), "react-send", { values: { emoji: "❤️" } })).toMatchObject({ toast: { title: "Reacted ❤️" } });

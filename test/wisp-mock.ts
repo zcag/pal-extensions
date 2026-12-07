@@ -4,14 +4,14 @@
 // a direct message, a group, a work mail, a Slack mention, an SMS and a
 // due To do, a To do for later, messages with a photo and a group's
 // senders and a voice message, search, people and starting a
-// conversation, the AI summary and suggested reply (made on the second ask
-// after one is queued), transcription, reactions, and the event stream. The writes (send, read, unread,
+// conversation, the drafts a test leaves (gone once a message is sent
+// there, as in Wisp), transcription, reactions, and the event stream. The writes (send, read, unread,
 // To do, archive) are recorded and change the data as Wisp would; mark
 // unread on a network without the mark answers 501. Ada wears a badge, so
 // the counts carry her unread apart. A token other than
 // `inbx_test` is a 401. Everyone in it is invented.
 import { now } from "../.pal/sdk/src/clock.ts";
-import type { AI, Account, Badge, Conversation, Counts, Message, Person, Reach } from "../wisp/api.ts";
+import type { Account, Draft, Badge, Conversation, Counts, Message, Person, Reach } from "../wisp/api.ts";
 
 export const TOKEN = "inbx_test";
 export const T0 = Math.floor(now() / 60_000) * 60_000;
@@ -93,7 +93,6 @@ export const networks = [
   { channel: "sms", name: "SMS", description: "", color: "#1A73E8", logo: mark("M4 4.5h16v11.5H9.5L4 20zM8 9h8M8 12h5") },
 ];
 
-export const SUMMARY = "Ada asks whether tonight is still on and found the old engine notes to bring.";
 export const DRAFT = "Yes, still on. 8 at the usual place?";
 export const people = (): Person[] => [
   { id: 1, name: "Ada Lindqvist", avatar: "/api/v1/conversations/101/avatar?v=1", channels: ["whatsapp"], lastMessageAt: iso(4), lastPreview: "Are we still on for tonight?", lastFromMe: false, unread: 2 },
@@ -114,9 +113,7 @@ export class WispMock {
   reach = reach;
   pictures = PICTURES;
   failWith = 0;
-  ai: Record<number, AI> = {};
-  /** GETs of a conversation's AI left before what was asked is made. */
-  private making: Record<number, number> = {};
+  drafts: Draft[] = [];
   private streams = new Set<ReadableStreamDefaultController<string>>();
   private seq = 100;
 
@@ -138,7 +135,7 @@ export class WispMock {
   get streaming() { return this.streams.size; }
   emit(type: string, data: unknown) { const b = `event: ${type}\ndata: ${JSON.stringify({ id: "evt_1", type, at: new Date(T0).toISOString(), data })}\n\n`; for (const c of this.streams) try { c.enqueue(b); } catch { this.streams.delete(c); } }
   posted(path: string) { return this.calls.filter((c) => c.method !== "GET" && c.path === path); }
-  reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.ai = { [ADA]: { available: true, summary: { text: SUMMARY, stale: false, state: "ready" } } }; this.making = {}; }
+  reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.drafts = []; }
 
   counts(): Counts {
     const inInbox = (c: Conversation) => c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
@@ -168,6 +165,7 @@ export class WispMock {
     const id = Number(p.match(/^\/api\/v1\/conversations\/(\d+)/)?.[1]);
     const c = this.convs.find((x) => x.id === id);
     if (m === "GET" && p === "/api/v1/counts") return json(this.counts());
+    if (m === "GET" && p === "/api/v1/drafts") { const cv = Number(u.searchParams.get("conversation")); return json(this.drafts.filter((d) => !cv || d.conversationId === cv)); }
     if (m === "GET" && p === "/api/v1/accounts") return json({ accounts: this.accounts });
     if (m === "GET" && p === "/api/v1/networks") return json({ networks });
     if (m === "GET" && p === "/api/v1/conversations") { const acc = Number(u.searchParams.get("account")); const unread = u.searchParams.get("unread") === "1"; return json({ conversations: this.view(u.searchParams.get("view") ?? "inbox").filter((c) => (!acc || c.accountId === acc) && (!unread || c.unread > 0)).slice(0, Number(u.searchParams.get("limit") ?? 200)) }); }
@@ -199,17 +197,6 @@ export class WispMock {
     if (m === "POST" && p.endsWith("/react")) { message!.reactions = [...message!.reactions.filter((r) => !r.fromMe), { emoji: (body as { emoji: string }).emoji, sender: { id: "", name: "" }, fromMe: true }]; return new Response(null, { status: 204 }); }
     if (m === "DELETE" && p.endsWith("/react")) { message!.reactions = message!.reactions.filter((r) => !r.fromMe); return new Response(null, { status: 204 }); }
     if (!c) return json({ error: "not found" }, 404);
-    const ai = (this.ai[id] ??= { available: true });
-    if (m === "GET" && p.endsWith("/ai")) {
-      if (this.making[id] !== undefined && this.making[id]-- <= 0) {
-        delete this.making[id];
-        if (ai.summary?.state === "queued") ai.summary = { text: SUMMARY, stale: false, state: "ready" };
-        if (ai.draft?.state === "queued") ai.draft = { text: DRAFT, stale: false, state: "ready" };
-      }
-      return json(ai);
-    }
-    if (m === "POST" && (p.endsWith("/summary") || p.endsWith("/draft"))) { ai[p.endsWith("/summary") ? "summary" : "draft"] = { stale: false, state: "queued" }; this.making[id] = 1; return json(ai); }
-    if (m === "DELETE" && p.endsWith("/draft")) { delete ai.draft; return new Response(null, { status: 204 }); }
     if (m === "GET" && p.endsWith("/messages")) return json({ conversation: c, messages: this.msgs[id] ?? [], ...(id === ADA && !u.searchParams.get("cursor") && { next: "1.1" }) });
     if (m === "GET" && p === `/api/v1/conversations/${id}`) return json(c);
     const policy = this.accounts.find((a) => a.id === c.accountId)!.sendPolicy;
@@ -217,6 +204,7 @@ export class WispMock {
       if (policy === "none") return json({ error: "this account's send policy does not allow it" }, 403);
       const sent = { id: ++this.seq, conversationId: id, sender: { id: "", name: "" }, fromMe: true, sentAt: new Date(T0).toISOString(), kind: "text", text: (body as { text: string }).text, status: "sent", edited: false, deleted: false, attachments: [], reactions: [] };
       (this.msgs[id] ??= []).push(sent);
+      this.drafts = this.drafts.filter((d) => d.conversationId !== id || d.inThread);
       Object.assign(c, { lastPreview: `You: ${sent.text}`, lastFromMe: true, unread: 0 });
       return json({ message: sent });
     }
