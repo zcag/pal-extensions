@@ -60,6 +60,27 @@ const POSTERS: Record<string, string> = {
 };
 const drawn = Object.fromEntries(Object.entries(POSTERS).map(([k, t], i) => [k, poster(t, [...t].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) >>> 0 || i)]));
 for (const [k, v] of Object.entries(drawn)) { const id = /^\/Items\/(\w+)\/$/.exec(k)?.[1]; if (id) M.jfPosters[id] = v; }
+
+/** A backdrop: a sky, a low sun and three ridges, in the title's colours. */
+function backdrop(seed: number): string {
+  const r = seeded(seed), hue = Math.floor(r() * 360), hue2 = (hue + 30 + Math.floor(r() * 60)) % 360;
+  const ridge = (y: number, l: number, o: number) => `<path d="M0 ${y} Q${200 + r() * 100} ${y - 60 - r() * 50} 400 ${y - 10} T800 ${y - 20 + r() * 30} V450 H0z" fill="hsl(${hue2} 45% ${l}%)" opacity="${o}"/>`;
+  const body = `<defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 22%)"/><stop offset=".7" stop-color="hsl(${hue2} 65% 58%)"/></linearGradient><radialGradient id="g"><stop offset="0" stop-color="hsl(${hue2} 90% 85%)"/><stop offset="1" stop-color="hsl(${hue2} 90% 70%)" stop-opacity="0"/></radialGradient></defs>`
+    + `<rect width="800" height="450" fill="url(#k)"/><circle cx="${420 + r() * 260}" cy="${190 + r() * 40}" r="120" fill="url(#g)"/><circle cx="${520 + r() * 100}" cy="230" r="${28 + r() * 14}" fill="hsl(${hue2} 90% 88%)"/>`
+    + ridge(300, 32, 0.75) + ridge(350, 20, 0.85) + ridge(400, 10, 0.95);
+  return `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" preserveAspectRatio="xMidYMid slice">${body}</svg>`).toString("base64")}`;
+}
+/** A title logo: the name set in a display face, white on nothing. */
+function logo(title: string): string {
+  const name = title.toUpperCase();
+  const body = `<text x="0" y="62" font-family="Georgia, serif" font-size="58" font-weight="700" letter-spacing="6" fill="#fff">${esc(name)}</text>`;
+  return `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${name.length * 46} 80">${body}</svg>`).toString("base64")}`;
+}
+/** The series and the film with art beyond a poster: a backdrop and a logo each. */
+const ART: Record<string, string> = { ser1: "Harbour Lights", aaa1: "The Salt Road", ser2: "Copper Valley" };
+for (const [id, t] of Object.entries(ART)) { M.jfArt[`${id}/Backdrop`] = backdrop([...t].reduce((n, c) => n * 17 + c.charCodeAt(0), 3) >>> 0); M.jfArt[`${id}/Logo`] = logo(t); }
+Object.assign(M.JF_ITEMS.snatch, { BackdropImageTags: ["b1"], ImageTags: { ...M.JF_ITEMS.snatch.ImageTags, Logo: "l1" } });
+Object.assign(M.JF_ITEMS.barry, { Chapters: [{ StartPositionTicks: 0, Name: "Opening" }, { StartPositionTicks: 16_000_000_000, Name: "End Credits" }] });
 /** Every picture address with a token swapped for its poster (before `settle`, which would inline the mock's few bytes). */
 const withPosters = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/https?:\/\/[^\s"')\]]+/g, (url) => {
   const key = Object.keys(drawn).find((k) => url.includes(k));
@@ -108,7 +129,7 @@ try {
     item: playing,
     shots: {
       "menubar": { target: "menubar", caption: "On the menu bar: what plays, the position as a fill" },
-      "popover": { target: "menubar", popover: true, caption: "A click opens the remote: pause, skip 30 s, seek, move it to another device in one click, or start what you were halfway through" },
+      "popover": { target: "menubar", popover: true, caption: "A click opens the remote: the backdrop, when the credits roll and when it ends, the transport, the devices to move it to in one click, and what is next" },
       "sketchybar": { target: "sketchybar", caption: "On sketchybar: what plays, muted while paused" },
     },
   };

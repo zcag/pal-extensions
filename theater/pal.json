@@ -1240,7 +1240,7 @@
     },
     "playing": {
       "title": "Now Playing",
-      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote (back and forward 30 s, play or pause, stop, a click on the bar seeks), the devices in one row (a click moves what plays there, the browser and the Apple TV app opened first), and Continue Watching and Next Up to play from. With nothing playing it hides, keeping its glyph for a strip that wants it.",
+      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote: the title's backdrop and logo, when the credits roll and when it ends, back and forward 30 s, play or pause, stop, a click on the bar seeks, the devices as cards (a click moves what plays there, the browser and the Apple TV app opened first), and what is next as posters. With nothing playing it is a shelf of what you were watching, the chosen one large with Resume; the item hides then, keeping its glyph for a strip that wants it.",
       "refresh": {
         "every": 30,
         "on": [
@@ -1526,7 +1526,7 @@
       "Jellyseerr requests to approve or decline, and new requests from a title search",
       "Radarr, Sonarr and Lidarr: queue, calendar, wanted and history; add a title with the default profile",
       "SABnzbd and qBittorrent as one downloads queue: pause, resume, delete, limit the speed",
-      "Now Playing on the bar: what plays, and a remote that pauses, skips, seeks, moves it to another device in one click and starts what you were halfway through",
+      "Now Playing on the bar: the backdrop of what plays and when it ends, a remote that pauses, skips, seeks and moves it to another device in one click, and a shelf of what you were halfway through",
       "Bar items for download speed, pending requests and the arr queue, hidden when idle"
     ],
     "permissions": [
@@ -1569,7 +1569,7 @@
       },
       {
         "file": "bar-popover.png",
-        "caption": "A click opens the remote: pause, skip 30 s, seek, move it to another device in one click, or start what you were halfway through",
+        "caption": "A click opens the remote: the backdrop, when the credits roll and when it ends, the transport, the devices to move it to in one click, and what is next",
         "kind": "bar",
         "box": [
           288,

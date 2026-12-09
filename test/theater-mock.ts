@@ -35,6 +35,8 @@ export const resetSessions = () => { JF_SESSIONS.splice(0, JF_SESSIONS.length, .
 export const jfClients: Record<string, "play" | "ignore" | "zero"> = {};
 /** A poster for an item id as a data url (the store fixture's drawn ones); the rest answer a few bytes of PNG. */
 export const jfPosters: Record<string, string> = {};
+/** The other pictures, by `<item id>/<type>` (`ser1/Backdrop`, `ser1/Logo`), as data urls; the rest are missing. */
+export const jfArt: Record<string, string> = {};
 export const SEERR_REQUESTS = [
   { id: 11, status: 1, type: "movie", is4k: false, createdAt: "2026-09-15T09:00:00Z", media: { id: 1, tmdbId: 438631, mediaType: "movie", status: 2 }, requestedBy: { displayName: "guest" } },
   { id: 12, status: 2, type: "tv", is4k: true, createdAt: "2026-09-10T09:00:00Z", media: { id: 2, tmdbId: 90228, mediaType: "tv", status: 5, status4k: 3 }, requestedBy: { displayName: "cagdas" }, seasons: [{ seasonNumber: 1 }] },
@@ -99,10 +101,12 @@ export const server = Bun.serve({
     const keyOk = (h: string) => req.headers.get(h) === KEY;
     switch (svc) {
       case "jellyfin": {
-        if (path === "/Items" && /Images/.test(path)) return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } });
-        const pic = /^\/Items\/([^/]+)\/Images\/Primary$/.exec(path);
-        if (pic && jfPosters[pic[1]!]) { const m = /^data:([^;]+);base64,(.*)$/.exec(jfPosters[pic[1]!]!)!; return new Response(Buffer.from(m[2]!, "base64"), { headers: { "content-type": m[1]! } }); }
-        if (/^\/Items\/[^/]+\/Images\/Primary$/.test(path)) return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), { headers: { "content-type": "image/png" } });
+        const pic = /^\/Items\/([^/]+)\/Images\/(\w+)(?:\/\d+)?$/.exec(path);
+        if (pic) {
+          const drawn = pic[2] === "Primary" ? jfPosters[pic[1]!] : jfArt[`${pic[1]}/${pic[2]}`];
+          if (drawn) { const m = /^data:([^;]+);base64,(.*)$/.exec(drawn)!; return new Response(Buffer.from(m[2]!, "base64"), { headers: { "content-type": m[1]! } }); }
+          return pic[2] === "Primary" ? new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), { headers: { "content-type": "image/png" } }) : text("", 404);
+        }
         if (!keyOk("x-emby-token") || state.unauthorized.has("jellyfin")) return text("Unauthorized", 401);
         if (path === "/System/Info/Public") return json({ ServerName: "marko", Version: "10.11.11", Id: "srv" });
         if (path === "/Users") return json([{ Id: "u2", Name: "guest", Policy: { IsAdministrator: false } }, { Id: JF_USER, Name: "cagdas", Policy: { IsAdministrator: true } }]);

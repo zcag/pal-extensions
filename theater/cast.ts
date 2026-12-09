@@ -20,7 +20,7 @@ const JOIN_MS = 25_000, START_MS = 12_000, POLL_MS = 1000;
 const SLACK_TICKS = 30 * 1e7;
 
 /** The Apple TV app setting: the client name its sessions carry ("Neptune"). */
-const tvApp = () => process.env.PAL_THEATER_JELLYFIN_TV_APP?.trim() ?? String(settings.get<Record<string, unknown>>(EXTENSION).jellyfin_tv_app ?? "").trim();
+export const tvApp = () => process.env.PAL_THEATER_JELLYFIN_TV_APP?.trim() ?? String(settings.get<Record<string, unknown>>(EXTENSION).jellyfin_tv_app ?? "").trim();
 const controllable = (s: jf.JfSession) => s.SupportsRemoteControl !== false && !!s.DeviceName;
 const isWeb = (s: jf.JfSession) => s.Client === WEB_CLIENT;
 const isTv = (s: jf.JfSession, app = tvApp()) => !!app && !!s.Client?.toLowerCase().includes(app.toLowerCase());
@@ -42,6 +42,19 @@ export async function targets(): Promise<Target[]> {
   if (app && tvOk && !out.some((t) => t.key === "tv")) out.push({ id: "target:tv", key: "tv", name: "Apple TV", subtitle: `Opens ${app} on it, then plays there`, kind: "tv" });
   return out;
 }
+export type Kind = "tv" | "phone" | "tablet" | "browser" | "computer";
+export const KIND_GLYPH: Record<Kind, string> = { tv: "\u{f0502}", phone: "\u{f011c}", tablet: "\u{f04f6}", browser: GLYPH.web, computer: "\u{f0379}" };
+const TV_CLIENTS = /tizen|webos|android ?tv|tvos|kodi|roku|fire ?tv|neptune|infuse|swiftfin.*tv/i;
+/** What a place to play is, by its name and client, for its glyph. */
+export function kindOf(t: Target): Kind {
+  if (t.kind !== "session") return t.kind;
+  const s = t.session!, all = `${s.DeviceName ?? ""} ${s.Client ?? ""}`;
+  if (isTv(s) || TV_CLIENTS.test(all) || /\btv\b/i.test(all)) return "tv";
+  if (/ipad|tablet/i.test(all)) return "tablet";
+  if (/iphone|android|pixel|galaxy|phone|swiftfin|findroid/i.test(all)) return "phone";
+  return isWeb(s) ? "browser" : "computer";
+}
+
 /** Whether the session is the Apple TV app's (its playback is the Apple TV extension's too). */
 export const onAppleTv = (s: jf.JfSession) => isTv(s);
 

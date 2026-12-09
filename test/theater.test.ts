@@ -546,9 +546,10 @@ describe("theater", () => {
         const v = viewOf(item);
         expect(checkView(v, "test")).toBe(v);
         expect(nodes(v.tree, "text").find((n: any) => n.value === "Chapter Four: Commit ... to YOU")).toMatchObject({ style: "title" });
-        // The devices, the one in use lit; Continue leaves out what plays, so its next episode is there.
-        expect(nodes(v.tree, "tile").filter((n: any) => n.action?.startsWith("device:")).map((n: any) => [n.text, n.fill])).toEqual([["1 Living room TV", "solid"], ["2 iPhone", "soft"], ["3 Browser", "outline"], ["4 Apple TV", "outline"]]);
-        expect(v.actions!.filter((a) => a.id.startsWith("play:")).map((a) => a.id)).toEqual(["play:aaa1", "play:bbb5", "play:vvv6"]);
+        // The devices as cards saying what each does, the one in use lit; Up next leaves out what plays, so its next episode is there, and rings nothing until the arrows move.
+        expect(nodes(v.tree, "stack").filter((n: any) => n.action?.startsWith("device:")).map((n: any) => [...nodes(n, "text").slice(1).map((t: any) => t.value), n.surface === "sunken" ? "" : "lit"])).toEqual([["Living room TV", "playing", "lit"], ["iPhone", "ready", ""], ["Browser", "opens a tab", ""], ["Apple TV", "opens Neptune", ""]]);
+        expect(v.actions!.filter((a) => /^(play|focus):/.test(a.id)).map((a) => a.id)).toEqual(["focus:aaa1", "focus:bbb5", "focus:vvv6"]);
+        expect(nodes(v.tree, "text").map((n: any) => n.value)).toContain("ends 10:44");
         expect(v.actions!.find((a) => a.id === "device:dev:iPhone")!.title).toBe("Move to iPhone");
         await host.barAction("theater", "playing", "playpause");
         expect(calls("POST", "/jellyfin/Sessions/s1/Playing/PlayPause").length).toBeGreaterThanOrEqual(1);
@@ -563,6 +564,13 @@ describe("theater", () => {
         expect(await host.barAction("theater", "playing", "device:dev:iPhone")).toMatchObject({ hud: "Playing on iPhone" });
         expect(calls("POST", "/jellyfin/Sessions/s2/Playing").at(-1)!.path).toContain("itemIds=aaa1");
         expect(JF_SESSIONS.map((x) => [x.Id, x.NowPlayingItem?.Id])).toEqual([["s1", undefined], ["s2", "aaa1"]]);
+        // Nothing playing: the chosen title large with Resume on the device last picked; a click on another poster chooses it.
+        delete JF_SESSIONS[1]!.NowPlayingItem;
+        const idle = viewOf(await host.render("theater", "playing", { reason: "cli" }));
+        expect(nodes(idle.tree, "tile").filter((n: any) => n.action === "play" || n.action === "start").map((n: any) => n.text)).toEqual(["\u{f040a}  Resume on iPhone", "From the start"]);
+        const chosen = viewOf(await host.barAction("theater", "playing", "focus:bbb2"));
+        expect(nodes(chosen.tree, "text").find((n: any) => n.style === "title")).toMatchObject({ value: "Chapter Four: Commit ... to YOU" });
+        expect(nodes(chosen.tree, "tile").find((n: any) => n.action === "play")).toMatchObject({ text: "\u{f040a}  Resume on iPhone" });
       } finally { resetSessions(); await list("jellyfin-playing", "", { refresh: true }); }
     });
 

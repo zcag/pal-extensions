@@ -11,7 +11,8 @@ import { dateOf, guard, pickHint, setupRow } from "./rows.ts";
 export type JfItem = {
   Id: string; Name: string; Type: string; ServerId?: string; SeriesName?: string; SeriesId?: string; SeasonName?: string; IndexNumber?: number; ParentIndexNumber?: number;
   ProductionYear?: number; Overview?: string; RunTimeTicks?: number; CommunityRating?: number; OfficialRating?: string; Genres?: string[]; Album?: string; AlbumArtist?: string; Artists?: string[];
-  CollectionType?: string; ImageTags?: { Primary?: string; Thumb?: string }; ParentThumbItemId?: string; AlbumId?: string; PremiereDate?: string; DateCreated?: string; Status?: string; ChildCount?: number;
+  CollectionType?: string; ImageTags?: { Primary?: string; Thumb?: string; Logo?: string }; ParentThumbItemId?: string; BackdropImageTags?: string[]; ParentBackdropItemId?: string; ParentLogoItemId?: string;
+  Chapters?: { StartPositionTicks: number; Name?: string }[]; AlbumId?: string; PremiereDate?: string; DateCreated?: string; Status?: string; ChildCount?: number;
   UserData?: { Played?: boolean; PlaybackPositionTicks?: number; PlayCount?: number; IsFavorite?: boolean; UnplayedItemCount?: number; LastPlayedDate?: string };
 };
 export type JfSession = { Id: string; UserName?: string; DeviceName?: string; Client?: string; RemoteEndPoint?: string; LastActivityDate?: string; SupportsRemoteControl?: boolean; SupportsMediaControl?: boolean; NowPlayingItem?: JfItem; PlayState?: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };

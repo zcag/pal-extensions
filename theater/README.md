@@ -131,15 +131,23 @@ a refused key.
   the question is "what is coming in", not which client has it. The
   history stays per client because failure reasons are.
 - **Now Playing is the remote** (`watch.ts`). The strip says what plays
-  (muted while paused, the position as a fill). The popover leads with it
-  (poster, device, a bar a click seeks on), then the transport (`left`
-  and `right` 30 s, `space`, `x` stops), the devices in one row (`1` to
-  `9`; the one in use lit, a click on another moves what plays there, or
-  with nothing playing picks where the next title plays), then Continue
-  Watching and Next Up, one row a series, where `Enter` or a click plays
-  the title on that device from where it was left; `b` and `/` open
-  Browse and Search. With nothing playing it hides, keeping its glyph and
-  the same popover for a strip that keeps it (Settings › Bar, Always). A
+  (muted while paused, the position as a fill). The popover says where it
+  plays, then the title's backdrop with its logo over a darkened foot
+  (`art.ts`: one SVG holding both pictures, since a view's image takes
+  data urls; the poster blurred behind itself when there is no
+  backdrop), the series and episode code over the name, a bar a click
+  seeks on with the clock time the credits roll (a "credits" chapter at
+  least two minutes from the end) and the time it ends, then the
+  transport (`left` and `right` 30 s, `space`, `x` stops), the devices as
+  cards saying what each does (`1` to `9`; the one in use lit, a click on
+  another moves what plays there), then Up next as posters. With nothing
+  playing it is the way back in: the chosen title's backdrop with Resume
+  (or Play) on the chosen device and From the start, Continue Watching
+  and Next Up as a poster shelf (one a series; `left` and `right` choose,
+  a click chooses and a second plays), and the devices (a click picks
+  where it plays). `b` and `/` open Browse and Search. The item hides
+  then, keeping its glyph and the same popover for a strip that keeps it
+  (Settings › Bar, Always). A
   session in the Apple TV app (`jellyfin_tv_app`) is published as the
   same playback as the Apple TV extension's (`same: ["ext:appletv"]`),
   whose item then drops its title (its icon and remote stay).
