@@ -15,6 +15,8 @@ import manifest from "./pal.json" with { type: "json" };
 const me = "deniz";
 Object.assign(M.JF_ITEMS.snatch, { Name: "The Salt Road", ProductionYear: 2019, Overview: "Two brothers drive a salt caravan across a drying lake.", Genres: ["Drama", "Adventure"] });
 Object.assign(M.JF_ITEMS.barry, { Name: "The Lighthouse Keeper", SeriesName: "Harbour Lights", Overview: "A storm cuts the island off for a night." });
+Object.assign(M.JF_ITEMS.barry5!, { SeriesName: "Harbour Lights", Name: "The Ferry Strike" });
+Object.assign(M.JF_ITEMS.venture!, { Name: "Low Tide", SeriesName: "Copper Valley" });
 Object.assign(M.JF_ITEMS.lasso, { Name: "Northern Line", Overview: "A night-shift tram crew and the city they keep awake." });
 Object.assign(M.JF_ITEMS.totoro, { Name: "Paper Lanterns", Overview: "Two sisters and a festival that never ends.", Genres: ["Animation"] });
 for (const s of M.JF_SESSIONS) if (s.UserName === "cagdas") s.UserName = me;
@@ -53,7 +55,7 @@ function poster(title: string, seed: number): string {
 }
 /** A token in a picture's address (a Jellyfin id, a poster path) to the title it shows. */
 const POSTERS: Record<string, string> = {
-  "/Items/aaa1/": "The Salt Road", "/Items/ser1/": "Harbour Lights", "/Items/bbb2/": "Harbour Lights", "/Items/ccc3/": "Northern Line", "/Items/ddd4/": "Paper Lanterns",
+  "/Items/aaa1/": "The Salt Road", "/Items/ser1/": "Harbour Lights", "/Items/bbb2/": "Harbour Lights", "/Items/ccc3/": "Northern Line", "/Items/ddd4/": "Paper Lanterns", "/Items/ser2/": "Copper Valley",
   "/glass-harvest.jpg": "Glass Harvest", "/glass-harvest-origins.jpg": "Glass Harvest: Origins", "/iron-meridian.jpg": "Iron Meridian", "/northern-line.jpg": "Northern Line",
 };
 const drawn = Object.fromEntries(Object.entries(POSTERS).map(([k, t], i) => [k, poster(t, [...t].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) >>> 0 || i)]));
@@ -67,7 +69,7 @@ for (const k of Object.keys(process.env)) if (k.startsWith("PAL_THEATER_")) dele
 pinClock();
 stored.clear();
 const icon = manifest.icon;
-const host = await Host.bundled({ settings: { theater: { settings: M.SETTINGS } }, timeout: 20000 });
+const host = await Host.bundled({ settings: { theater: { settings: M.SETTINGS } }, timeout: 20000, core: { "extensions.list": () => [{ name: "appletv", version: "1", root: "/x", loaded: true, bundled: false }] } });
 try {
   const loaded = (await host.hello()).extensions.find((x) => x.name === "theater")!;
   const meta = (name: string) => loaded.palettes.find((p) => p.name === name)!;
@@ -81,6 +83,7 @@ try {
     palettes: {
       theater: await pal("theater"),
       jellyfin: await pal("jellyfin"),
+      "jellyfin-play": { ...(await pal("jellyfin-play")), title: "Resume Snatch on", items: await list("jellyfin-play", "", { args: { item: "aaa1", name: "Snatch" } }) },
       "seerr-requests": await pal("seerr-requests"),
       sonarr: await pal("sonarr"),
       downloads: await pal("downloads"),
@@ -89,11 +92,11 @@ try {
     effects: { "downloads/cmd:limit": await host.pick("theater", "downloads", "cmd:limit") },
     shots: {
       "1-theater": { palette: "theater", keys: ["down*3", "wait:300"], caption: "Every service of the home media stack on one list: its version, what it is doing, and what needs a hand" },
-      "2-jellyfin": { palette: "jellyfin", keys: ["down", "wait:300"], caption: "Jellyfin: what you are halfway through and what just arrived, how far in and the rating; cmd+Enter plays it on the TV" },
-      "3-requests": { palette: "seerr-requests", caption: "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row" },
-      "4-sonarr": { palette: "sonarr", keys: ["down*7", "wait:300"], caption: "Sonarr: its commands, its health, an import stuck in the queue with the reason, and what airs this week" },
-      "5-downloads": { palette: "downloads", keys: ["down*2", "wait:300"], caption: "SABnzbd and qBittorrent in one list: speed, time left and size; pause everything or set a limit" },
-      "6-indexers": { palette: "prowlarr-search", keys: ["type:ubuntu", "wait:700"], caption: "One search across every Prowlarr indexer, grouped by indexer with size, age and grabs; Enter sends it to the downloader" },
+      "2-jellyfin": { palette: "jellyfin", keys: ["down", "wait:300"], caption: "Jellyfin: what you are halfway through, the next episode and what just arrived; Enter resumes it on the TV or in the browser" },
+      "3-play-on": { palette: "jellyfin-play", keys: ["down*3", "wait:300"], caption: "Play on: every Jellyfin app that is open, plus the browser and the Apple TV app, opened first when closed; it resumes where you left off" },
+      "4-requests": { palette: "seerr-requests", caption: "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row" },
+      "5-sonarr": { palette: "sonarr", keys: ["down*7", "wait:300"], caption: "Sonarr: its commands, its health, an import stuck in the queue with the reason, and what airs this week" },
+      "6-downloads": { palette: "downloads", keys: ["down*2", "wait:300"], caption: "SABnzbd and qBittorrent in one list: speed, time left and size; pause everything or set a limit" },
     },
   };
   const paused = await pauseAll();

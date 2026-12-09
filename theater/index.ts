@@ -9,6 +9,7 @@
 import { controls, errorMessage, hint, imageData, tile, toast, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Item, type Palette, type PlayerState } from "@zcag/pal";
 import { EXTENSION, GLYPH, HEALTH_MS, SERVICES, cached, conf, configured, forget, needsSetup, service, speed as fmtSpeed, pct, settingsLink, type Service, type ServiceId } from "./http.ts";
 import { SEARCH_WAIT_MS, debounced, guard, pickHint, setupRow } from "./rows.ts";
+import * as cast from "./cast.ts";
 import * as jellyfin from "./jellyfin.ts";
 import * as seerr from "./seerr.ts";
 import * as arr from "./arr.ts";
@@ -211,6 +212,7 @@ async function playingAction(action: string): Promise<Effect | void> {
     case "open-pal": return { push: { extension: EXTENSION, palette: "jellyfin-playing" } };
     case "playpause": { if (!cur) return { keep: true }; const r = await jellyfin.pick(`session:${cur.id}`, "playpause"); return r?.toast?.style === "failure" ? r : draw(true); }
     case "open": return cur ? jellyfin.pick(`session:${cur.id}`, "open") : { open: jellyfin.jfHome() };
+    case "move": return cur ? jellyfin.pick(`session:${cur.id}`, "move") : { keep: true };
   }
 }
 
@@ -324,7 +326,10 @@ export default {
     jellyfin: { live: true, placeholder: "A title", list: (_q, ctx) => jellyfin.homeRows(!!ctx?.refresh), pick: jellyfin.pick, detail: jfDetail },
     "jellyfin-search": input(jellyfin.searchRows, jellyfin.pick, "A movie, series, episode, album or song", jfDetail),
     "jellyfin-playing": { live: true, placeholder: "Who, or what", list: (_q, ctx) => jellyfin.playingRows(!!ctx?.refresh), pick: jellyfin.pick },
-    "jellyfin-play": { placeholder: "A device", list: (_q, ctx) => jellyfin.playRows(ctx), pick: jellyfin.pick },
+    "jellyfin-play": { placeholder: "A device", list: (_q, ctx) => cast.targetRows(ctx), pick: cast.pick },
+    "jellyfin-browse": { placeholder: "A library", list: (_q, ctx) => jellyfin.libraryRows(!!ctx?.refresh), pick: jellyfin.pick },
+    "jellyfin-library": { input: true, placeholder: "A title", list: (q = "", ctx) => jellyfin.libraryItemRows(q, ctx), pick: jellyfin.pick, detail: jfDetail },
+    "jellyfin-series": { placeholder: "An episode", list: (_q, ctx) => jellyfin.seriesRows(ctx), pick: jellyfin.pick, detail: (id) => jfDetail(id.replace(/^next:/, "item:")) },
     "seerr-requests": { live: true, placeholder: "A title or who asked", filters: seerr.FILTERS, list: (_q, ctx) => seerr.requestRows(ctx?.filter, !!ctx?.refresh), pick: seerr.pick },
     "seerr-request": input(seerr.searchRows, seerr.pick, "A movie or a series", seerr.detail),
     ...arrPalettes("radarr"),

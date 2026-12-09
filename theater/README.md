@@ -7,6 +7,8 @@ The Theater palette shows every configured service with live health and
 opens it; each service has its own palettes (what to continue, what is
 queued, a search, the requests, the wanted items) with the actions the
 service's own UI would offer (play, approve, add, pause, grab, star);
+Jellyfin's titles play or resume on any device, the browser and the
+Apple TV app included, and what plays moves between devices;
 four bar items say what is downloading, who is watching, what waits for
 an approval and what the arrs are fetching, each hidden while it has
 nothing to say. Only the services you fill in light up.
@@ -14,10 +16,13 @@ nothing to say. Only the services you fill in light up.
 | palette | id | kind | what `Enter` does |
 | --- | --- | --- | --- |
 | Theater | `theater` | live, 30 s | opens the service's web UI |
-| Jellyfin | `theater-jellyfin` | live, 60 s | opens the item in Jellyfin |
-| Search Jellyfin | `theater-jellyfin-search` | input | opens the item in Jellyfin |
-| Now Playing on Jellyfin | `theater-jellyfin-playing` | live, 30 s | opens the item |
-| Play on | `theater-jellyfin-play` | pushed from Play on a device | plays the item on that session |
+| Jellyfin | `theater-jellyfin` | live, 60 s | plays or resumes the item on a device; a series lists its episodes |
+| Browse Jellyfin | `theater-jellyfin-browse` | list | lists the library |
+| Library | `theater-jellyfin-library` | input, pushed from Browse | as Jellyfin |
+| Episodes | `theater-jellyfin-series` | pushed from a series | plays or resumes the episode on a device |
+| Search Jellyfin | `theater-jellyfin-search` | input | as Jellyfin |
+| Now Playing on Jellyfin | `theater-jellyfin-playing` | live, 30 s | opens the item; `cmd+m` moves it to another device |
+| Play on | `theater-jellyfin-play` | pushed from Play or Move | plays the item there (below) |
 | Requests | `theater-seerr-requests` | live, 60 s | opens the request in Jellyseerr |
 | Request a title | `theater-seerr-request` | input | requests it (asks first) |
 | Radarr, Sonarr, Lidarr | `theater-radarr`, `theater-sonarr`, `theater-lidarr` | live, 60 s | opens in the app |
@@ -51,7 +56,7 @@ nothing, and its search palettes say what to set.
 
 | service | settings | how it signs in | where the key is |
 | --- | --- | --- | --- |
-| Jellyfin | `jellyfin_url`, `jellyfin_key`, `jellyfin_user` | `X-Emby-Token` | Dashboard › API Keys; `jellyfin_user` picks whose watched state the rows show (the first administrator otherwise) |
+| Jellyfin | `jellyfin_url`, `jellyfin_key`, `jellyfin_user`, `jellyfin_tv_app` | `X-Emby-Token` | Dashboard › API Keys; `jellyfin_user` picks whose watched state the rows show (the first administrator otherwise); `jellyfin_tv_app` names the Jellyfin app on the Apple TV (below) |
 | Jellyseerr | `seerr_url`, `seerr_key` | `X-Api-Key` | Settings › General (Overseerr works the same) |
 | Radarr, Sonarr, Lidarr | `<app>_url`, `<app>_key` | `X-Api-Key` | Settings › General › Security |
 | Prowlarr | `prowlarr_url`, `prowlarr_key` | `X-Api-Key` | Settings › General › Security |
@@ -74,7 +79,7 @@ setting.
 
 | service | reads | writes |
 | --- | --- | --- |
-| Jellyfin | `/System/Info/Public`, `/Users`, `/Sessions?activeWithinSeconds=960`, `/UserItems/Resume`, `/Items/Latest`, `/Items?searchTerm=`, `/Items/{id}`; posters `/Items/{id}/Images/Primary` (no key needed) | `POST`/`DELETE /UserPlayedItems/{id}`, `POST`/`DELETE /UserFavoriteItems/{id}`, `POST /Sessions/{id}/Playing?playCommand=PlayNow&itemIds=`, `POST /Sessions/{id}/Playing/PlayPause`, `.../Stop` |
+| Jellyfin | `/System/Info/Public`, `/Users`, `/Sessions?activeWithinSeconds=960`, `/UserItems/Resume`, `/Shows/NextUp`, `/Items/Latest`, `/UserViews`, `/Items?parentId=` (a library), `/Shows/{id}/Episodes`, `/Items?searchTerm=`, `/Items/{id}`; posters `/Items/{id}/Images/Primary` (no key needed) | `POST`/`DELETE /UserPlayedItems/{id}`, `POST`/`DELETE /UserFavoriteItems/{id}`, `POST /Sessions/{id}/Playing?playCommand=PlayNow&itemIds=&startPositionTicks=`, `POST /Sessions/{id}/Playing/PlayPause`, `.../Pause`, `.../Seek`, `.../Stop`, `POST /Sessions/{id}/Viewing` (shows an item's page) |
 | Jellyseerr | `/api/v1/status`, `/settings/public` (4K flags), `/request/count`, `/request?filter=&take=&sort=added`, `/movie/{tmdb}`, `/tv/{tmdb}`, `/search?query=`; posters from `image.tmdb.org` | `POST /request/{id}/approve`, `.../decline`, `POST /request { mediaType, mediaId, is4k, seasons }` |
 | Radarr, Sonarr (`/api/v3`), Lidarr (`/api/v1`) | `/system/status`, `/health`, `/queue`, `/calendar?start&end`, `/wanted/missing`, `/history`, `/importlist`, `/qualityprofile`, `/rootfolder`, `/metadataprofile`, `/{movie,series,artist}/lookup?term=` | `DELETE /queue/{id}?removeFromClient=true&blocklist=false`, `POST /command` (`ImportListSync` with `definitionId`, `MoviesSearch`, `EpisodeSearch`, `AlbumSearch`), `POST /movie`, `/series`, `/artist` |
 | Prowlarr | `/api/v1/system/status`, `/indexer`, `/indexerstatus`, `/health`, `/search?query=&limit=` | `POST /search { guid, indexerId }` (a grab), `POST /indexer/{id}/test` |
@@ -106,6 +111,21 @@ a refused key.
   routes). Sync watchlist runs `ImportListSync` per enabled list by
   `definitionId`, which sidesteps the Trakt list's hardcoded 12 h
   interval (the whole-app sync honours it).
+- **Playing is a handoff, not a cast** (`cast.ts`). Jellyfin has no
+  "cast": a client that is open and signed in takes remote commands
+  over its own connection, and the server relays them. So Play on lists
+  those sessions, and two that are not open yet: the **browser** (pal
+  opens Jellyfin web, waits up to 25 s for its session to join, then
+  tells it to play) and the **Apple TV app** named in `jellyfin_tv_app`
+  (Neptune, Swiftfin, Infuse; the Apple TV extension opens it the same
+  way, `pal://appletv/launch`). The item starts at its saved position,
+  or from the beginning on `cmd+enter`. Clients differ in what they
+  honour, so the handoff checks for 12 s that the item really plays
+  there: one that started short of the position is sought to it, one
+  that ignored the play is shown the item's page and the toast says to
+  press play. A **move** pauses the session first and reads its live
+  position, starts the other device there, and stops the first one only
+  once the second plays.
 - **SABnzbd and qBittorrent are one Downloads palette and one bar item**:
   the question is "what is coming in", not which client has it. The
   history stays per client because failure reasons are.

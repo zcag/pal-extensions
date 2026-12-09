@@ -8,15 +8,16 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { checkView } from "../.pal/sdk/src/index.ts";
 import type { Form, View, ViewNode } from "../.pal/sdk/src/protocol.ts";
 import { Host, marksOf, stored } from "../.pal/host/test/harness.ts";
-import { BASE, JF_USER, SETTINGS, calls, seen, server, state } from "./theater-mock.ts";
+import { BASE, JF_SESSIONS, JF_USER, SETTINGS, calls, jfClients, resetSessions, seen, server, state } from "./theater-mock.ts";
 
 let host: Host;
+const effects: unknown[] = [];
 beforeAll(async () => {
   stored.clear();
   for (const k of Object.keys(process.env)) if (k.startsWith("PAL_THEATER_")) delete process.env[k];
   process.env.PAL_NOW = "2026-09-16T10:30:00";
   process.env.TZ = "UTC";
-  host = await Host.bundled({ settings: { theater: { settings: SETTINGS } }, timeout: 15_000 });
+  host = await Host.bundled({ settings: { theater: { settings: SETTINGS } }, timeout: 15_000, core: { "effects.run": (p: unknown) => { effects.push(p); return null; }, "extensions.list": () => [{ name: "appletv", version: "1", root: "/x", loaded: true, bundled: false }] } });
 });
 afterAll(() => { host.kill(); server.stop(true); });
 
@@ -36,16 +37,16 @@ const nodes = (n: ViewNode, type: string): ViewNode[] => [...(n.type === type ? 
 const viewOf = (x: unknown): View => { const o = x as { view?: View; menu?: { view?: View }; empty?: { menu?: { view?: View } } }; const v = o.view ?? o.menu?.view ?? o.empty?.menu?.view; if (!v) throw new Error("no view"); return v; };
 
 describe("theater", () => {
-  test("meta: 33 palettes (the searches input, the home palettes live, wanted and history indexed), four bar items, seven links, 35 settings, no warnings", () => {
+  test("meta: 36 palettes (the searches input, the home palettes live, wanted and history indexed), four bar items, seven links, 36 settings, no warnings", () => {
     const l = host.loaded().find((x) => x.extension === "theater")!;
     expect(l.warnings).toEqual([]);
-    expect(l.palettes).toHaveLength(33);
-    expect(l.palettes.filter((p) => p.input).map((p) => p.name)).toEqual(["jellyfin-search", "seerr-request", "radarr-add", "sonarr-add", "lidarr-add", "prowlarr-search", "hydra-search", "navidrome-search", "abs-search", "kavita-search", "shelfmark"]);
+    expect(l.palettes).toHaveLength(36);
+    expect(l.palettes.filter((p) => p.input).map((p) => p.name)).toEqual(["jellyfin-search", "jellyfin-library", "seerr-request", "radarr-add", "sonarr-add", "lidarr-add", "prowlarr-search", "hydra-search", "navidrome-search", "abs-search", "kavita-search", "shelfmark"]);
     expect(l.palettes.filter((p) => p.live).map((p) => p.name)).toEqual(["theater", "jellyfin", "jellyfin-playing", "seerr-requests", "radarr", "sonarr", "lidarr", "downloads", "navidrome", "abs", "kavita"]);
     expect(l.palettes.find((p) => p.name === "radarr-wanted")!.ttl).toBe(300);
     expect(l.bar.map((b) => [b.id, b.source, b.refresh?.every])).toEqual([["downloads", true, 15], ["playing", true, 30], ["requests", true, 300], ["queue", true, 60]]);
     expect(Object.keys(l.manifest.links!)).toEqual(["search", "request", "downloads", "pause-all", "resume-all", "sync-watchlist", "open"]);
-    expect(l.manifest.settings).toHaveLength(35);
+    expect(l.manifest.settings).toHaveLength(36);
     expect(l.manifest.settings!.filter((s) => s.kind === "secret").map((s) => s.id)).toEqual(["jellyfin_key", "seerr_key", "radarr_key", "sonarr_key", "lidarr_key", "prowlarr_key", "hydra_key", "bazarr_key", "sab_key", "qbit_key", "qbit_password", "navidrome_password", "abs_password", "kavita_password"]);
   });
 
@@ -66,7 +67,7 @@ describe("theater", () => {
       expect(by["service:kavita"]!.subtitle).toBe("v0.9.0.2 · 1 on deck");
       expect(by["service:shelfmark"]).toMatchObject({ subtitle: "1 downloading · 1 failed", accessories: [{ tag: "attention", color: "amber" }] });
       expect(by["service:homepage"]).toMatchObject({ subtitle: "up", accessories: [{ tag: "up", color: "green" }] });
-      expect(by["service:jellyfin"]!.actions!.map((a) => a.id)).toEqual(["open", "palette:jellyfin", "palette:jellyfin-search", "palette:jellyfin-playing", "copy"]);
+      expect(by["service:jellyfin"]!.actions!.map((a) => a.id)).toEqual(["open", "palette:jellyfin", "palette:jellyfin-browse", "palette:jellyfin-search", "palette:jellyfin-playing", "copy"]);
       expect(by["service:homepage"]!.actions!.map((a) => a.id)).toEqual(["open", "copy"]);
     });
 
@@ -116,14 +117,15 @@ describe("theater", () => {
   });
 
   describe("jellyfin", () => {
-    test("Continue Watching then Latest, an episode led by its series, the position, a favourite and the rating as accessories, the poster as the icon", async () => {
+    test("Continue Watching, Next Up (not of a series already continued), then Latest; an episode led by its series, the position, a favourite and the rating as accessories, the poster as the icon", async () => {
       const rows = await list("jellyfin");
-      expect(ids(rows)).toEqual(["item:aaa1", "item:bbb2", "item:ccc3"]);
-      expect(rows.map((r) => r.section)).toEqual(["Continue Watching", "Continue Watching", "Latest"]);
+      expect(ids(rows)).toEqual(["item:aaa1", "item:bbb2", "item:vvv6", "item:ccc3"]);
+      expect(rows.map((r) => r.section)).toEqual(["Continue Watching", "Continue Watching", "Next Up", "Latest"]);
       expect(rows[0]).toMatchObject({ name: "Snatch", subtitle: "Movie · 2000 · 1 h 43 min", accessories: [{ text: "7%" }, { text: "★ 7.8" }], icon: { image: `${BASE}/jellyfin/Items/aaa1/Images/Primary?fillHeight=60&fillWidth=40&quality=85&tag=t1` } });
       expect(rows[1]).toMatchObject({ name: "Barry S1E4 · Chapter Four: Commit ... to YOU", subtitle: "Episode · 30 min", accessories: [{ text: "50%" }, { tag: "favourite", color: "pink" }, { text: "★ 7.3" }], icon: { image: `${BASE}/jellyfin/Items/ser1/Images/Primary?fillHeight=60&fillWidth=40&quality=85` } });
-      expect(rows[2].accessories).toEqual([{ text: "4 unplayed" }, { text: "★ 8.3" }, { date: "2026-09-10T10:00:00Z" }]);
-      expect(rows[0].actions!.map((a) => a.id)).toEqual(["open", "play", "played", "favourite", "copy"]);
+      expect(rows[3].accessories).toEqual([{ text: "4 unplayed" }, { text: "★ 8.3" }, { date: "2026-09-10T10:00:00Z" }]);
+      expect(rows[0].actions!.map((a) => [a.id, a.title])).toEqual([["play", "Resume on a device"], ["open", "Open in Jellyfin"], ["played", "Mark played / unplayed"], ["favourite", "Favourite / unfavourite"], ["copy", "Copy link"]]);
+      expect(rows[3].actions!.map((a) => a.id)).toEqual(["episodes", "play", "open", "played", "favourite", "copy"]);
       // The user setting picked cagdas, not the first user.
       expect(calls("GET", "/jellyfin/UserItems/Resume")[0]!.path).toContain(`userId=${JF_USER}`);
     });
@@ -155,8 +157,10 @@ describe("theater", () => {
       expect(calls("GET", "/jellyfin/Items").slice(n).map((c) => new URL(c.path, BASE).searchParams.get("searchTerm"))).toEqual(["totor"]);
     });
 
-    test("actions: open, copy, mark played (POST) and unplayed (DELETE), favourite, play pushes the device picker whose Enter plays there", async () => {
-      expect(await pick("jellyfin", "item:aaa1")).toEqual({ open: `${BASE}/jellyfin/web/#/details?id=aaa1` });
+    test("actions: Enter plays (a series lists its episodes), open, copy, mark played (POST) and unplayed (DELETE), favourite; browsing; Play on resumes on a device, the closed browser and Apple TV app opened first; Move hands what plays over", async () => {
+      expect(await pick("jellyfin", "item:aaa1")).toEqual({ push: { extension: "theater", palette: "jellyfin-play", args: { item: "aaa1", name: "Snatch" }, title: "Resume Snatch on", placeholder: "A device" } });
+      expect(await pick("jellyfin", "item:ccc3")).toEqual({ push: { extension: "theater", palette: "jellyfin-series", args: { series: "ccc3" }, title: "Ted Lasso", placeholder: "An episode" } });
+      expect(await pick("jellyfin", "item:aaa1", "open")).toEqual({ open: `${BASE}/jellyfin/web/#/details?id=aaa1` });
       expect(await pick("jellyfin", "item:aaa1", "copy")).toEqual({ copy: `${BASE}/jellyfin/web/#/details?id=aaa1` });
       expect(await pick("jellyfin", "item:aaa1", "played")).toMatchObject({ keep: true, toast: { title: "Marked played", message: "Snatch" } });
       expect(calls("POST", "/jellyfin/UserPlayedItems/aaa1")).toHaveLength(1);
@@ -168,12 +172,64 @@ describe("theater", () => {
       expect(await pick("jellyfin", "item:aaa1", "played", { ids: ["item:aaa1", "item:bbb2"] })).toMatchObject({ toast: { title: "Marked played", message: "2 items" } });
       expect(calls("POST", "/jellyfin/UserPlayedItems/bbb2")).toHaveLength(1);
       expect(await pick("jellyfin", "item:aaa1", "copy", { ids: ["item:aaa1", "item:bbb2"] })).toEqual({ copy: `${BASE}/jellyfin/web/#/details?id=aaa1\n${BASE}/jellyfin/web/#/details?id=bbb2` });
-      expect(await pick("jellyfin", "item:aaa1", "play")).toEqual({ push: { extension: "theater", palette: "jellyfin-play", args: { item: "aaa1", name: "Snatch" }, title: "Play Snatch on" } });
-      const devices = await list("jellyfin-play", "", { args: { item: "aaa1", name: "Snatch" } });
-      expect(devices.map((d) => [d.id, d.name, d.subtitle])).toEqual([["session:s1", "Living room TV", "Jellyfin Tizen · cagdas · playing Chapter Four: Commit ... to Y…"], ["session:s2", "iPhone", "Swiftfin · guest · active 10 min ago"]]);
-      expect(await pick("jellyfin-play", "session:s2", "play", { args: { item: "aaa1" } })).toEqual({ hud: "Playing" });
-      expect(calls("POST", "/jellyfin/Sessions/s2/Playing")[0]!.path).toContain("playCommand=PlayNow&itemIds=aaa1");
-      expect(await list("jellyfin-play")).toEqual([]);
+      // Browse: the libraries, one library's titles, a series' next episode then its seasons; Enter on an episode plays it.
+      const libs = await list("jellyfin-browse");
+      expect(libs.map((r) => [r.id, r.name, r.subtitle])).toEqual([["lib:lib1", "Movies", "Movies"], ["lib:lib2", "Shows", "Shows"]]);
+      expect(await pick("jellyfin-browse", "lib:lib2")).toEqual({ push: { extension: "theater", palette: "jellyfin-library", args: { lib: "lib2" }, title: "Shows", placeholder: "Search Shows" } });
+      expect(ids(await list("jellyfin-library", "", { args: { lib: "lib1" } }))).toEqual(["item:aaa1", "item:ddd4"]);
+      expect(ids(await list("jellyfin-library", "toto", { args: { lib: "lib1" } }))).toEqual(["item:ddd4"]);
+      expect(calls("GET", "/jellyfin/Items").at(-1)!.path).toContain("parentId=lib1");
+      const eps = await list("jellyfin-series", "", { args: { series: "ser1" } });
+      expect(eps.map((r) => [r.id, r.name, r.section])).toEqual([["next:bbb5", "Barry S1E5 · Chapter Five: Do Your Job", "Next Up"], ["item:bbb2", "4. Chapter Four: Commit ... to YOU", "Season 1"], ["item:bbb5", "5. Chapter Five: Do Your Job", "Season 1"]]);
+      expect((await pick("jellyfin-series", "next:bbb5"))!.push).toMatchObject({ palette: "jellyfin-play", args: { item: "bbb5" }, title: "Play Barry S1E5 · Chapter Five: Do… on" });
+      // Play on a series plays what is next.
+      expect((await pick("jellyfin", "item:ccc3", "play"))!.toast).toMatchObject({ title: "No episode to play" });
+      // Play on: the sessions, then the browser and the Apple TV app while closed; Enter resumes there and checks it started, cmd+Enter from the beginning.
+      try {
+        const args = { item: "aaa1", name: "Snatch" };
+        const devices = await list("jellyfin-play", "", { args });
+        expect(devices.map((d) => [d.id, d.name, d.subtitle])).toEqual([["session:s1", "Living room TV", "Jellyfin Tizen · cagdas · playing Chapter Four: Commit ... to Y…"], ["session:s2", "iPhone", "Swiftfin · guest · active 10 min ago"], ["target:browser", "Browser", "Opens Jellyfin here, then plays in it"], ["target:tv", "Apple TV", "Opens Neptune on it, then plays there"]]);
+        expect(devices[1]!.actions!.map((a) => [a.id, a.title])).toEqual([["play", "Resume here at 7 min"], ["start", "Play here from the beginning"]]);
+        expect(await pick("jellyfin-play", "session:s2", "play", { args })).toEqual({ hud: "Playing on iPhone" });
+        expect(calls("POST", "/jellyfin/Sessions/s2/Playing").at(-1)!.path).toContain("playCommand=PlayNow&itemIds=aaa1&startPositionTicks=4326000000");
+        expect(await pick("jellyfin-play", "session:s2", "start", { args })).toEqual({ hud: "Playing on iPhone" });
+        expect(calls("POST", "/jellyfin/Sessions/s2/Playing").at(-1)!.path).not.toContain("startPositionTicks");
+        // A client that starts from 0 whatever it was asked is sought to the position.
+        jfClients.s2 = "zero";
+        expect(await pick("jellyfin-play", "session:s2", "play", { args })).toEqual({ hud: "Playing on iPhone" });
+        expect(calls("POST", "/jellyfin/Sessions/s2/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=4326000000");
+        // One that ignores the play is shown the item's page instead, and the toast says so.
+        jfClients.s2 = "ignore";
+        delete JF_SESSIONS[1]!.NowPlayingItem;
+        const ignored = pick("jellyfin-play", "session:s2", "play", { args });
+        await host.advanceUntil(1000, () => calls("POST", "/jellyfin/Sessions/s2/Viewing").length > 0, "the page shown");
+        expect((await ignored)!.toast).toMatchObject({ title: "Could not play", message: "Swiftfin did not take the play command; it shows Snatch instead, play it there" });
+        expect(calls("POST", "/jellyfin/Sessions/s2/Viewing").at(-1)!.path).toContain("itemType=Movie&itemId=aaa1&itemName=Snatch");
+        // The Apple TV: the Apple TV extension opens the app, which joins Jellyfin and is told to play.
+        const n = effects.length;
+        const going = pick("jellyfin-play", "target:tv", "play", { args });
+        await host.until(() => effects.length > n);
+        expect(effects.at(-1)).toEqual({ effect: { open: "pal://appletv/launch?app=Neptune" } });
+        await host.advance(1000);
+        JF_SESSIONS.push({ Id: "s3", UserName: "cagdas", DeviceName: "Apple TV", Client: "Neptune", LastActivityDate: "2026-09-16T10:30:00Z", SupportsRemoteControl: true, PlayState: {} });
+        await host.advanceUntil(1000, () => calls("POST", "/jellyfin/Sessions/s3/Playing").length > 0, "the play once Neptune joined");
+        expect(await host.through(going, 1000)).toEqual({ hud: "Playing on Apple TV" });
+        expect(ids(await list("jellyfin-play", "", { args }))).toEqual(["session:s1", "session:s2", "session:s3", "target:browser"]);
+      } finally { resetSessions(); delete jfClients.s2; await list("jellyfin-playing", "", { refresh: true }); }
+      // Move: the session pauses, the other device starts at its position, the first one stops.
+      try {
+        const move = await pick("jellyfin-playing", "session:s1", "move");
+        expect(move).toEqual({ push: { extension: "theater", palette: "jellyfin-play", args: { item: "bbb2", name: "Barry S1E4 · Chapter Four: Commit ... to YOU", from: "s1", at: 8895815000 }, title: "Move Barry S1E4 · Chapter Four: Co… on", placeholder: "A device" } });
+        const args = move!.push!.args!;
+        const devices = await list("jellyfin-play", "", { args });
+        expect(ids(devices)).toEqual(["session:s2", "target:browser", "target:tv"]);
+        expect(devices[0]!.actions![0]!.title).toBe("Continue here at 15 min");
+        expect(await pick("jellyfin-play", "session:s2", "play", { args })).toEqual({ hud: "Playing on iPhone" });
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Pause")).toHaveLength(1);
+        expect(calls("POST", "/jellyfin/Sessions/s2/Playing").at(-1)!.path).toContain("itemIds=bbb2&startPositionTicks=8895815000");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Stop")).toHaveLength(1);
+        expect(JF_SESSIONS.map((x) => [x.Id, x.NowPlayingItem?.Id])).toEqual([["s1", undefined], ["s2", "bbb2"]]);
+      } finally { resetSessions(); await list("jellyfin-playing", "", { refresh: true }); }
     });
 
     test("now playing: the sessions with something on, user and device, the position; pause and stop", async () => {

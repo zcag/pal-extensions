@@ -1,7 +1,7 @@
 {
   "name": "theater",
   "title": "Theater",
-  "description": "Your self-hosted media stack in one place: Jellyfin, Jellyseerr, Radarr, Sonarr, Lidarr, Prowlarr, Bazarr, SABnzbd, qBittorrent, Navidrome, Audiobookshelf, Kavita and more. Fill in the services you run and only those appear.",
+  "description": "Your self-hosted media stack in one place: browse and play Jellyfin on any device and move what plays between them, plus Jellyseerr, Radarr, Sonarr, Lidarr, Prowlarr, Bazarr, SABnzbd, qBittorrent, Navidrome, Audiobookshelf, Kavita and more. Fill in the services you run and only those appear.",
   "keywords": [
     "media",
     "plex",
@@ -17,6 +17,9 @@
   "author": "pal",
   "repo": "bundled",
   "license": "MIT",
+  "suggests": [
+    "appletv"
+  ],
   "settings": [
     {
       "kind": "text",
@@ -38,6 +41,14 @@
       "label": "Jellyfin user",
       "description": "Whose Continue Watching and watched state; the first user when empty.",
       "placeholder": "cagdas",
+      "default": ""
+    },
+    {
+      "kind": "text",
+      "id": "jellyfin_tv_app",
+      "label": "Apple TV app",
+      "description": "The Jellyfin app on your Apple TV (Neptune, Swiftfin, Infuse). Play on then offers the Apple TV while that app is closed, and opens it through the Apple TV extension first.",
+      "placeholder": "Neptune",
       "default": ""
     },
     {
@@ -292,7 +303,7 @@
     },
     "jellyfin": {
       "title": "Jellyfin",
-      "description": "Continue Watching with the position, then the latest additions, posters on the rows; the pane has the overview, year, rating, runtime and watched state.",
+      "description": "Continue Watching with the position, Next Up (the episode after the last one watched), then the latest additions, posters on the rows; Enter plays or resumes on a device, the pane has the overview, year, rating, runtime and watched state.",
       "kind": "live",
       "remember": false,
       "lazy": true,
@@ -305,11 +316,15 @@
       "keys": [
         {
           "keys": "enter",
-          "title": "Open in Jellyfin"
+          "title": "Play or resume on a device (a series lists its episodes)"
         },
         {
           "keys": "cmd+enter",
-          "title": "Play on a device (a picker of the signed-in sessions)"
+          "title": "Play next up of a series on a device"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open in Jellyfin"
         },
         {
           "keys": "cmd+shift+p",
@@ -336,11 +351,15 @@
       "keys": [
         {
           "keys": "enter",
-          "title": "Open in Jellyfin"
+          "title": "Play or resume on a device (a series lists its episodes)"
         },
         {
           "keys": "cmd+enter",
-          "title": "Play on a device"
+          "title": "Play next up of a series on a device"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open in Jellyfin"
         },
         {
           "keys": "cmd+shift+p",
@@ -348,7 +367,7 @@
         },
         {
           "keys": "cmd+f",
-          "title": "Favourite"
+          "title": "Add to or remove from favourites"
         },
         {
           "keys": "cmd+c",
@@ -358,7 +377,7 @@
     },
     "jellyfin-playing": {
       "title": "Now Playing on Jellyfin",
-      "description": "Active sessions: who watches what on which device, with the position; Enter opens the item, cmd+Enter pauses or resumes that session.",
+      "description": "Active sessions: who watches what on which device, with the position; Enter opens the item, cmd+Enter pauses or resumes, cmd+M moves it to another device at the same second.",
       "kind": "live",
       "remember": false,
       "lazy": true,
@@ -378,6 +397,10 @@
           "title": "Pause or resume the session"
         },
         {
+          "keys": "cmd+m",
+          "title": "Move it to another device"
+        },
+        {
           "keys": "cmd+shift+s",
           "title": "Stop playback"
         }
@@ -385,13 +408,98 @@
     },
     "jellyfin-play": {
       "title": "Play on",
-      "description": "The picker Play on a device opens: every Jellyfin session that takes remote control; Enter plays the item there.",
+      "description": "The device picker Play and Move open: every Jellyfin session that takes remote control, the browser and the Apple TV app when they are not open yet (they are opened first). Enter plays there from where you left off, cmd+Enter from the beginning; a move stops it where it played.",
       "kind": "list",
       "lazy": true,
       "keys": [
         {
           "keys": "enter",
-          "title": "Play the item on that session"
+          "title": "Play or resume there"
+        },
+        {
+          "keys": "cmd+enter",
+          "title": "Play there from the beginning"
+        }
+      ]
+    },
+    "jellyfin-browse": {
+      "title": "Browse Jellyfin",
+      "description": "Your Jellyfin libraries; Enter lists one, a series lists its seasons and episodes, and a title plays on a device from there.",
+      "kind": "list",
+      "lazy": true,
+      "keywords": [
+        "jf",
+        "library",
+        "movies",
+        "shows"
+      ],
+      "keys": [
+        {
+          "keys": "enter",
+          "title": "List the library"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open it in Jellyfin"
+        }
+      ]
+    },
+    "jellyfin-library": {
+      "title": "Library",
+      "description": "One Jellyfin library (opened from Browse Jellyfin): every title by name, or the newest of a large one; typing searches the whole library.",
+      "kind": "input",
+      "keys": [
+        {
+          "keys": "enter",
+          "title": "Play or resume on a device (a series lists its episodes)"
+        },
+        {
+          "keys": "cmd+enter",
+          "title": "Play next up of a series on a device"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open in Jellyfin"
+        },
+        {
+          "keys": "cmd+shift+p",
+          "title": "Mark played or unplayed"
+        },
+        {
+          "keys": "cmd+f",
+          "title": "Add to or remove from favourites"
+        },
+        {
+          "keys": "cmd+c",
+          "title": "Copy the link"
+        }
+      ]
+    },
+    "jellyfin-series": {
+      "title": "Episodes",
+      "description": "One series (opened from a series row): what is next, then every episode under its season with how far in and whether it was watched.",
+      "kind": "list",
+      "lazy": true,
+      "keys": [
+        {
+          "keys": "enter",
+          "title": "Play or resume on a device"
+        },
+        {
+          "keys": "cmd+o",
+          "title": "Open in Jellyfin"
+        },
+        {
+          "keys": "cmd+shift+p",
+          "title": "Mark played or unplayed (marked rows too: a season at once)"
+        },
+        {
+          "keys": "cmd+f",
+          "title": "Favourite"
+        },
+        {
+          "keys": "cmd+c",
+          "title": "Copy the link"
         }
       ]
     },
@@ -1390,7 +1498,8 @@
     "category": "productivity",
     "features": [
       "Every service you set up as a row with its health; `enter` opens its web page, `cmd+enter` its list",
-      "Jellyfin: Continue Watching and Latest with posters, search, Now Playing, play on a device",
+      "Jellyfin: Continue Watching, Next Up and Latest with posters, the libraries and every series' episodes to browse, and search",
+      "Play or resume on any device, the browser or the Apple TV app included (opened first if closed), and move what plays to another device at the same second",
       "Jellyseerr requests to approve or decline, and new requests from a title search",
       "Radarr, Sonarr and Lidarr: queue, calendar, wanted and history; add a title with the default profile",
       "SABnzbd and qBittorrent as one downloads queue: pause, resume, delete, limit the speed",
@@ -1411,23 +1520,23 @@
       },
       {
         "file": "2-jellyfin.png",
-        "caption": "Jellyfin: what you are halfway through and what just arrived, how far in and the rating; cmd+Enter plays it on the TV"
+        "caption": "Jellyfin: what you are halfway through, the next episode and what just arrived; Enter resumes it on the TV or in the browser"
       },
       {
-        "file": "3-requests.png",
+        "file": "3-play-on.png",
+        "caption": "Play on: every Jellyfin app that is open, plus the browser and the Apple TV app, opened first when closed; it resumes where you left off"
+      },
+      {
+        "file": "4-requests.png",
         "caption": "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row"
       },
       {
-        "file": "4-sonarr.png",
+        "file": "5-sonarr.png",
         "caption": "Sonarr: its commands, its health, an import stuck in the queue with the reason, and what airs this week"
       },
       {
-        "file": "5-downloads.png",
+        "file": "6-downloads.png",
         "caption": "SABnzbd and qBittorrent in one list: speed, time left and size; pause everything or set a limit"
-      },
-      {
-        "file": "6-indexers.png",
-        "caption": "One search across every Prowlarr indexer, grouped by indexer with size, age and grabs; Enter sends it to the downloader"
       },
       {
         "file": "bar-menubar.png",
@@ -1444,10 +1553,10 @@
         "caption": "A click opens the queue: every item with its progress bar, space pauses everything",
         "kind": "bar",
         "box": [
-          374,
+          386,
           64,
           840,
-          864
+          832
         ]
       },
       {

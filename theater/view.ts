@@ -4,8 +4,8 @@
 // the row is something that moves; a cursor (`selected`) the arrows move
 // and a click sets; the keys as keycap hints. Which keys exist depends
 // on the item (`kind`): downloads pause everything on space, requests
-// approve on `a` and decline on `d`, sessions pause on space, queue
-// items leave on backspace. What matters most leads as the headline: the
+// approve on `a` and decline on `d`, sessions pause on space and move
+// to another device on `m`, queue items leave on backspace. What matters most leads as the headline: the
 // total speed over the downloads, the first session's title over what
 // plays (that row drawn as the lead, its poster larger).
 import { POPOVER_W, column, keyHint, row, text, type Action, type TagColor, type View, type ViewNode } from "@zcag/pal";
@@ -74,7 +74,7 @@ function hints(st: PopState): ViewNode {
   const kids: ViewNode[] = [...keyHint("enter", "open")];
   switch (st.kind) {
     case "downloads": kids.push(...keyHint("space", st.allPaused ? "resume all" : "pause all")); if (cur) kids.push(...keyHint("backspace", "delete")); break;
-    case "playing": if (cur) kids.push(...keyHint("space", cur.paused ? "resume" : "pause")); break;
+    case "playing": if (cur) kids.push(...keyHint("space", cur.paused ? "resume" : "pause"), ...keyHint("m", "move")); break;
     case "requests": if (cur) kids.push(...keyHint("a", "approve"), ...keyHint("d", "decline")); break;
     case "queue": if (cur) kids.push(...keyHint("backspace", "remove")); break;
   }
@@ -91,7 +91,7 @@ export function actions(st: PopState): Action[] {
       // Over marked rows: Pause or Resume them all as the cursor's row reads, Delete them all; the question names none.
       if (cur) own.push({ id: "toggle", title: cur.paused ? "Resume the item" : "Pause the item", shortcut: "cmd+enter", multi: true }, { id: "delete", title: "Delete the item", shortcut: "backspace", style: "destructive", multi: true, confirm: "Delete, with the files, from the download client?" });
       break;
-    case "playing": if (cur) own.push({ id: "playpause", title: cur.paused ? "Resume" : "Pause", shortcut: "space" }); break;
+    case "playing": if (cur) own.push({ id: "playpause", title: cur.paused ? "Resume" : "Pause", shortcut: "space" }, { id: "move", title: "Move to another device", shortcut: "m" }); break;
     case "requests": if (cur) own.push({ id: "approve", title: "Approve", shortcut: "a", multi: true }, { id: "decline", title: "Decline", shortcut: "d", style: "destructive", multi: true, confirm: "Decline? The requester sees it declined." }); break;
     case "queue": if (cur) own.push({ id: "remove", title: "Remove from the queue", shortcut: "backspace", style: "destructive", multi: true, confirm: "Remove from the queue and the download client? Nothing is blocklisted." }); break;
   }

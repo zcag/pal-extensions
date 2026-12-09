@@ -13,16 +13,26 @@ export const state = { sabPaused: false, qbitPaused: false, idle: false, qbitVer
 // ---- fixtures ----------------------------------------------------------------
 
 export const JF_USER = "dcf048d52fcb44f8851cfebd38ddf5a1";
-export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; SeriesName?: string; SeriesId?: string; IndexNumber?: number; ParentIndexNumber?: number; ProductionYear?: number; Overview?: string; RunTimeTicks?: number; CommunityRating?: number; OfficialRating?: string; Genres?: string[]; ImageTags?: Record<string, string>; DateCreated?: string; UserData?: Record<string, unknown> }> = {
+export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; SeriesName?: string; SeriesId?: string; SeasonName?: string; IndexNumber?: number; ParentIndexNumber?: number; ProductionYear?: number; Overview?: string; RunTimeTicks?: number; CommunityRating?: number; OfficialRating?: string; Genres?: string[]; ImageTags?: Record<string, string>; DateCreated?: string; UserData?: Record<string, unknown> }> = {
   snatch: { Id: "aaa1", Name: "Snatch", Type: "Movie", ProductionYear: 2000, Overview: "Unscrupulous boxing promoters.", RunTimeTicks: 61800000000, CommunityRating: 7.8, OfficialRating: "R", Genres: ["Crime", "Comedy"], ImageTags: { Primary: "t1" }, DateCreated: "2026-09-01T10:00:00Z", UserData: { Played: false, PlaybackPositionTicks: 4326000000, PlayCount: 0, IsFavorite: false } },
   barry: { Id: "bbb2", Name: "Chapter Four: Commit ... to YOU", Type: "Episode", SeriesName: "Barry", SeriesId: "ser1", IndexNumber: 4, ParentIndexNumber: 1, ProductionYear: 2018, Overview: "Barry finds that extricating himself from Fuches is hard.", RunTimeTicks: 17791630000, CommunityRating: 7.3, ImageTags: {}, DateCreated: "2026-08-29T10:00:00Z", UserData: { Played: false, PlaybackPositionTicks: 8895815000, PlayCount: 0, IsFavorite: true } },
   lasso: { Id: "ccc3", Name: "Ted Lasso", Type: "Series", ProductionYear: 2020, Overview: "An American football coach in England.", CommunityRating: 8.3, ImageTags: { Primary: "t3" }, DateCreated: "2026-09-10T10:00:00Z", UserData: { Played: false, UnplayedItemCount: 4, PlaybackPositionTicks: 0, PlayCount: 0, IsFavorite: false } },
+  barry5: { Id: "bbb5", Name: "Chapter Five: Do Your Job", Type: "Episode", SeriesName: "Barry", SeriesId: "ser1", SeasonName: "Season 1", IndexNumber: 5, ParentIndexNumber: 1, RunTimeTicks: 17791630000, ImageTags: {}, UserData: { Played: false, PlaybackPositionTicks: 0, IsFavorite: false } },
+  venture: { Id: "vvv6", Name: "Dia de los Dangerous!", Type: "Episode", SeriesName: "The Venture Bros.", SeriesId: "ser2", SeasonName: "Season 1", IndexNumber: 1, ParentIndexNumber: 1, RunTimeTicks: 13200000000, ImageTags: {}, UserData: { Played: false, PlaybackPositionTicks: 0, IsFavorite: false } },
   totoro: { Id: "ddd4", Name: "My Neighbor Totoro", Type: "Movie", ProductionYear: 1988, Overview: "Two sisters and a forest spirit.", RunTimeTicks: 51600000000, CommunityRating: 8.1, Genres: ["Animation"], ImageTags: { Primary: "t4" }, DateCreated: "2026-06-01T10:00:00Z", UserData: { Played: true, PlaybackPositionTicks: 0, PlayCount: 2, IsFavorite: false, LastPlayedDate: "2026-09-15T20:00:00Z" } },
 };
-export const JF_SESSIONS = [
+export const JF_LIBS = [{ Id: "lib1", Name: "Movies", Type: "CollectionFolder", CollectionType: "movies" }, { Id: "lib2", Name: "Shows", Type: "CollectionFolder", CollectionType: "tvshows" }];
+const JF_IN_LIB: Record<string, string[]> = { lib1: ["snatch", "totoro"], lib2: ["lasso"] };
+type JfSession = { Id: string; UserName: string; DeviceName: string; Client: string; LastActivityDate: string; SupportsRemoteControl: boolean; NowPlayingItem?: (typeof JF_ITEMS)[string]; PlayState: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
+/** The sessions as they start; `JF_SESSIONS` is what the mock answers and what a play, pause or stop changes (`resetSessions` puts it back). */
+const jfSessions = (): JfSession[] => [
   { Id: "s1", UserName: "cagdas", DeviceName: "Living room TV", Client: "Jellyfin Tizen", LastActivityDate: "2026-09-16T10:29:00Z", SupportsRemoteControl: true, NowPlayingItem: JF_ITEMS.barry!, PlayState: { PositionTicks: 8895815000, IsPaused: false, PlayMethod: "DirectPlay" } },
   { Id: "s2", UserName: "guest", DeviceName: "iPhone", Client: "Swiftfin", LastActivityDate: "2026-09-16T10:20:00Z", SupportsRemoteControl: true, PlayState: {} },
 ];
+export const JF_SESSIONS = jfSessions();
+export const resetSessions = () => { JF_SESSIONS.splice(0, JF_SESSIONS.length, ...jfSessions()); };
+/** What a session does with a play: `play` starts the item at the position asked, `ignore` stays put, `zero` starts it from the beginning whatever was asked. */
+export const jfClients: Record<string, "play" | "ignore" | "zero"> = {};
 export const SEERR_REQUESTS = [
   { id: 11, status: 1, type: "movie", is4k: false, createdAt: "2026-09-15T09:00:00Z", media: { id: 1, tmdbId: 438631, mediaType: "movie", status: 2 }, requestedBy: { displayName: "guest" } },
   { id: 12, status: 2, type: "tv", is4k: true, createdAt: "2026-09-10T09:00:00Z", media: { id: 2, tmdbId: 90228, mediaType: "tv", status: 5, status4k: 3 }, requestedBy: { displayName: "cagdas" }, seasons: [{ seasonNumber: 1 }] },
@@ -95,11 +105,23 @@ export const server = Bun.serve({
         if (path === "/Sessions") return json(JF_SESSIONS);
         if (path === "/UserItems/Resume") return json({ Items: [JF_ITEMS.snatch, JF_ITEMS.barry] });
         if (path === "/Items/Latest") return json([JF_ITEMS.lasso, JF_ITEMS.snatch]);
+        if (path === "/UserViews") return json({ Items: JF_LIBS });
+        if (path === "/Shows/NextUp") return json({ Items: q.get("seriesId") === "ser1" ? [JF_ITEMS.barry5] : q.get("seriesId") ? [] : [JF_ITEMS.barry5, JF_ITEMS.venture] });
+        if (/^\/Shows\/\w+\/Episodes$/.test(path)) return json({ Items: path === "/Shows/ser1/Episodes" ? [JF_ITEMS.barry, JF_ITEMS.barry5] : [] });
+        if (path === "/Items" && q.get("parentId")) { const t = (q.get("searchTerm") ?? "").toLowerCase(); const items = (JF_IN_LIB[q.get("parentId")!] ?? []).map((k) => JF_ITEMS[k]!).filter((i) => i.Name.toLowerCase().includes(t)); return json({ Items: items, TotalRecordCount: items.length }); }
         if (path === "/Items") { const t = (q.get("searchTerm") ?? "").toLowerCase(); return json({ Items: Object.values(JF_ITEMS).filter((i) => i.Name.toLowerCase().includes(t) || i.SeriesName?.toLowerCase().includes(t)) }); }
         const one = /^\/Items\/(\w+)$/.exec(path);
         if (one) { const it = Object.values(JF_ITEMS).find((i) => i.Id === one[1]); return it ? json(it) : text("", 404); }
         if (/^\/UserPlayedItems\/\w+$/.test(path) || /^\/UserFavoriteItems\/\w+$/.test(path)) return json({ Played: req.method === "POST" });
-        if (/^\/Sessions\/\w+\/Playing(\/\w+)?$/.test(path)) return text("", 204);
+        const cmd = /^\/Sessions\/(\w+)\/(Playing|Viewing)(?:\/(\w+))?$/.exec(path);
+        if (cmd) {
+          const s = JF_SESSIONS.find((x) => x.Id === cmd[1]);
+          const how = jfClients[cmd[1]!] ?? "play";
+          if (s && cmd[2] === "Playing" && !cmd[3] && how !== "ignore") { s.NowPlayingItem = Object.values(JF_ITEMS).find((i) => i.Id === q.get("itemIds")); s.PlayState = { PositionTicks: how === "zero" ? 0 : Number(q.get("startPositionTicks") ?? 0), IsPaused: false, PlayMethod: "DirectPlay" }; }
+          if (s && cmd[3] === "Pause") s.PlayState.IsPaused = true;
+          if (s && cmd[3] === "Stop") { delete s.NowPlayingItem; s.PlayState = {}; }
+          return text("", 204);
+        }
         break;
       }
       case "seerr": {
@@ -238,7 +260,7 @@ const at = (svc: string) => `${BASE}/${svc}`;
 
 /** `[extensions.theater]` with every service pointed at the mock. */
 export const SETTINGS: Record<string, string> = {
-  jellyfin_url: at("jellyfin"), jellyfin_key: KEY, jellyfin_user: "cagdas",
+  jellyfin_url: at("jellyfin"), jellyfin_key: KEY, jellyfin_user: "cagdas", jellyfin_tv_app: "Neptune",
   seerr_url: at("seerr"), seerr_key: KEY,
   radarr_url: at("radarr"), radarr_key: KEY, sonarr_url: at("sonarr"), sonarr_key: KEY, lidarr_url: at("lidarr"), lidarr_key: KEY,
   prowlarr_url: at("prowlarr"), prowlarr_key: KEY, hydra_url: at("hydra"), hydra_key: KEY, bazarr_url: at("bazarr"), bazarr_key: KEY,

@@ -34,7 +34,7 @@ export type Service = { id: ServiceId; title: string; color: TileColor; auth: Au
 
 /** Every service in the order the Theater palette lists them. */
 export const SERVICES: Service[] = [
-  { id: "jellyfin", title: "Jellyfin", color: "violet", auth: "emby", keywords: ["media", "movies", "tv", "watch"], palette: "jellyfin", drill: [["jellyfin", "Continue Watching and Latest"], ["jellyfin-search", "Search Jellyfin"], ["jellyfin-playing", "Now Playing"]] },
+  { id: "jellyfin", title: "Jellyfin", color: "violet", auth: "emby", keywords: ["media", "movies", "tv", "watch"], palette: "jellyfin", drill: [["jellyfin", "Continue Watching and Latest"], ["jellyfin-browse", "Browse Jellyfin"], ["jellyfin-search", "Search Jellyfin"], ["jellyfin-playing", "Now Playing"]] },
   { id: "seerr", title: "Jellyseerr", color: "indigo", auth: "key", keywords: ["requests", "overseerr"], palette: "seerr-requests", drill: [["seerr-requests", "Requests"], ["seerr-request", "Request a title"]] },
   { id: "radarr", title: "Radarr", color: "amber", auth: "key", keywords: ["movies"], palette: "radarr", drill: [["radarr", "Queue and calendar"], ["radarr-add", "Add a movie"], ["radarr-wanted", "Wanted movies"], ["radarr-history", "History"]] },
   { id: "sonarr", title: "Sonarr", color: "cyan", auth: "key", keywords: ["tv", "series"], palette: "sonarr", drill: [["sonarr", "Queue and calendar"], ["sonarr-add", "Add a series"], ["sonarr-wanted", "Wanted episodes"], ["sonarr-history", "History"]] },
