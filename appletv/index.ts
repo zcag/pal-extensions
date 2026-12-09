@@ -238,8 +238,8 @@ onOpen((l: Level) => {
 /**
  * The title another extension's player shows on a strip as this same
  * playback (`same: ["ext:appletv"]`: Theater's Jellyfin session in the
- * TV's Jellyfin app): while it shows ours, the item steps aside so the
- * title is on the bar once. Read again on every other provider's publish
+ * TV's Jellyfin app): while it shows ours, the item drops its title (the
+ * icon and the remote stay) so the title is on the bar once. Read again on every other provider's publish
  * and every render.
  */
 let elsewhere: string | undefined;
@@ -275,7 +275,8 @@ async function barItem(): Promise<BarItem> {
   const icon = pic ? { image: pic } : G.tv;
   if (power === "off") return { hidden: true, empty: { icon: G.tv, tooltip: `${dev.name} is asleep`, menu } };
   if (!loaded && barCfg.when === "playing") return { hidden: true, empty: { icon: G.tv, tooltip: `${dev.name}: nothing playing`, menu } };
-  if (loaded && shownElsewhere(n!.title)) return { hidden: true, states: { power, playing: n!.state === "playing", app: app?.name ?? null, title: n!.title ?? null }, empty: { icon: G.tv, tooltip: `${dev.name}: ${n!.title}, on the bar already`, menu } };
+  // Shown on another item already: ours keeps its icon and the remote, without the title.
+  if (loaded && shownElsewhere(n!.title)) return { icon, tooltip: `${dev.name}: ${n!.title}${app ? ` · ${app.name}` : ""}`, states: { power, playing: n!.state === "playing", app: app?.name ?? null, title: n!.title ?? null }, menu };
   const t = loaded ? titles(n!, app?.name) : undefined;
   const title = t ? [t.title, t.sub && !n!.series ? t.sub : undefined].filter(Boolean).join(" · ") : app?.name ?? "Home Screen";
   return {

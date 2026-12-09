@@ -295,10 +295,14 @@ describe("over the host against the stand-in TV", () => {
     expect(bar).toMatchObject({ title: "Harbor Lights", tooltip: "Harbor Lights · TV on Living Room", states: { power: "on", playing: true, app: "TV", title: "Harbor Lights" } });
     // Apple's TV app has a drawn SVG tile, which the strip's renderers cannot draw: the TV mark stands in.
     expect((bar as BarItem).icon).toBe("\u{f0502}");
-    // Theater's item shows this same playback on a strip (`same: ["ext:appletv"]`, its Jellyfin session in the TV's app): ours steps aside, and comes back once it does not.
+    // Theater's item shows this same playback on a strip (`same: ["ext:appletv"]`, its Jellyfin session in the TV's app): ours drops its title, keeping the icon and the remote, and gets it back once it does not.
     host.published.set("theater\0player", { app: "Jellyfin", state: "playing", title: "Harbour S1E2 · Harbor Lights", item: "playing", same: ["ext:appletv"] });
     host.itemsShown.add("theater/playing");
-    expect(await host.render(E, "playing")).toMatchObject({ hidden: true, states: { playing: true, title: "Harbor Lights" } });
+    const quiet = await host.render(E, "playing");
+    expect(quiet).toMatchObject({ icon: "\u{f0502}", tooltip: "Living Room: Harbor Lights · TV", states: { playing: true, title: "Harbor Lights" } });
+    expect(quiet.title).toBeUndefined();
+    expect(quiet.hidden).toBeUndefined();
+    expect((quiet as { menu?: { view?: unknown } }).menu?.view).toBeTruthy();
     host.itemsShown.delete("theater/playing");
     expect((await host.render(E, "playing")).title).toBe("Harbor Lights");
     host.published.delete("theater\0player");

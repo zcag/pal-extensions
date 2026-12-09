@@ -142,7 +142,7 @@ a refused key.
   the same popover for a strip that keeps it (Settings › Bar, Always). A
   session in the Apple TV app (`jellyfin_tv_app`) is published as the
   same playback as the Apple TV extension's (`same: ["ext:appletv"]`),
-  whose item steps aside while this one shows it.
+  whose item then drops its title (its icon and remote stay).
 - **The other bar popovers are one render** (`view.ts`): rows with a
   glyph or a poster, a tag, a figure and a progress bar, a cursor the
   arrows move, the keys per item (space, a, d, backspace, p). Every
