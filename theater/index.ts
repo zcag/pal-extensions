@@ -12,6 +12,7 @@ import { SEARCH_WAIT_MS, debounced, guard, pickHint, setupRow } from "./rows.ts"
 import * as cast from "./cast.ts";
 import * as jellyfin from "./jellyfin.ts";
 import * as watch from "./watch.ts";
+import * as episodes from "./episodes.ts";
 import * as seerr from "./seerr.ts";
 import * as arr from "./arr.ts";
 import * as downloads from "./downloads.ts";
@@ -298,7 +299,7 @@ export default {
     "jellyfin-play": { placeholder: "A device", list: (_q, ctx) => cast.targetRows(ctx), pick: cast.pick },
     "jellyfin-browse": { placeholder: "A library", list: (_q, ctx) => jellyfin.libraryRows(!!ctx?.refresh), pick: jellyfin.pick },
     "jellyfin-library": { input: true, placeholder: "A title", list: (q = "", ctx) => jellyfin.libraryItemRows(q, ctx), pick: jellyfin.pick, detail: jfDetail },
-    "jellyfin-series": { placeholder: "An episode", list: (_q, ctx) => jellyfin.seriesRows(ctx), pick: jellyfin.pick, detail: (id) => jfDetail(id.replace(/^next:/, "item:")) },
+    "jellyfin-series": { view: episodes.view, pick: episodes.pick },
     "seerr-requests": { live: true, placeholder: "A title or who asked", filters: seerr.FILTERS, list: (_q, ctx) => seerr.requestRows(ctx?.filter, !!ctx?.refresh), pick: seerr.pick },
     "seerr-request": input(seerr.searchRows, seerr.pick, "A movie or a series", seerr.detail),
     ...arrPalettes("radarr"),

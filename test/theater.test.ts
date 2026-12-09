@@ -41,7 +41,7 @@ describe("theater", () => {
     const l = host.loaded().find((x) => x.extension === "theater")!;
     expect(l.warnings).toEqual([]);
     expect(l.palettes).toHaveLength(36);
-    expect(l.palettes.filter((p) => p.input).map((p) => p.name)).toEqual(["jellyfin-search", "jellyfin-library", "seerr-request", "radarr-add", "sonarr-add", "lidarr-add", "prowlarr-search", "hydra-search", "navidrome-search", "abs-search", "kavita-search", "shelfmark"]);
+    expect(l.palettes.filter((p) => p.input).map((p) => p.name)).toEqual(["jellyfin-search", "jellyfin-library", "jellyfin-series", "seerr-request", "radarr-add", "sonarr-add", "lidarr-add", "prowlarr-search", "hydra-search", "navidrome-search", "abs-search", "kavita-search", "shelfmark"]);
     expect(l.palettes.filter((p) => p.live).map((p) => p.name)).toEqual(["theater", "jellyfin", "jellyfin-playing", "seerr-requests", "radarr", "sonarr", "lidarr", "downloads", "navidrome", "abs", "kavita"]);
     expect(l.palettes.find((p) => p.name === "radarr-wanted")!.ttl).toBe(300);
     expect(l.bar.map((b) => [b.id, b.source, b.refresh?.every])).toEqual([["downloads", true, 15], ["playing", true, 30], ["requests", true, 300], ["queue", true, 60]]);
@@ -159,7 +159,7 @@ describe("theater", () => {
 
     test("actions: Enter plays (a series lists its episodes), open, copy, mark played (POST) and unplayed (DELETE), favourite; browsing; Play on resumes on a device, the closed browser and Apple TV app opened first; Move hands what plays over", async () => {
       expect(await pick("jellyfin", "item:aaa1")).toEqual({ push: { extension: "theater", palette: "jellyfin-play", args: { item: "aaa1", name: "Snatch" }, title: "Resume Snatch on", placeholder: "A device" } });
-      expect(await pick("jellyfin", "item:ccc3")).toEqual({ push: { extension: "theater", palette: "jellyfin-series", args: { series: "ccc3" }, title: "Ted Lasso", placeholder: "An episode" } });
+      expect(await pick("jellyfin", "item:ccc3")).toEqual({ push: { extension: "theater", palette: "jellyfin-series", args: { series: "ccc3" }, title: "Ted Lasso" } });
       expect(await pick("jellyfin", "item:aaa1", "open")).toEqual({ open: `${BASE}/jellyfin/web/#/details?id=aaa1` });
       expect(await pick("jellyfin", "item:aaa1", "copy")).toEqual({ copy: `${BASE}/jellyfin/web/#/details?id=aaa1` });
       expect(await pick("jellyfin", "item:aaa1", "played")).toMatchObject({ keep: true, toast: { title: "Marked played", message: "Snatch" } });
@@ -179,9 +179,17 @@ describe("theater", () => {
       expect(ids(await list("jellyfin-library", "", { args: { lib: "lib1" } }))).toEqual(["item:aaa1", "item:ddd4"]);
       expect(ids(await list("jellyfin-library", "toto", { args: { lib: "lib1" } }))).toEqual(["item:ddd4"]);
       expect(calls("GET", "/jellyfin/Items").at(-1)!.path).toContain("parentId=lib1");
-      const eps = await list("jellyfin-series", "", { args: { series: "ser1" } });
-      expect(eps.map((r) => [r.id, r.name, r.section])).toEqual([["next:bbb5", "Barry S1E5 · Chapter Five: Do Your Job", "Next Up"], ["item:bbb2", "4. Chapter Four: Commit ... to YOU", "Season 1"], ["item:bbb5", "5. Chapter Five: Do Your Job", "Season 1"]]);
-      expect((await pick("jellyfin-series", "next:bbb5"))!.push).toMatchObject({ palette: "jellyfin-play", args: { item: "bbb5" }, title: "Play Barry S1E5 · Chapter Five: Do… on" });
+      // A series is a page: the season of the next episode open with it large on top; Enter opens the device picker, the arrows ring an episode, w marks it watched.
+      const series = { args: { series: "ser1" } };
+      const page = await host.request<View>("view", { extension: "theater", palette: "jellyfin-series", ...series });
+      const ringed = (v: View) => nodes(v.tree, "stack").filter((n: any) => /^(ep|featured)-/.test(n.key ?? "")).map((n: any) => [n.key, !!n.selected]);
+      expect(checkView(page, "test")).toBe(page);
+      expect(ringed(page)).toEqual([["featured-bbb5", false], ["ep-bbb2", false], ["ep-bbb5", false]]);
+      expect((await pick("jellyfin-series", "ser1", "play", series))!.push).toMatchObject({ palette: "jellyfin-play", args: { item: "bbb5" }, title: "Play Barry S1E5 · Chapter Five: Do… on" });
+      expect(ringed(viewOf(await pick("jellyfin-series", "ser1", "down", series)))).toEqual([["ep-bbb2", false], ["ep-bbb5", true]]);
+      expect(ringed(viewOf(await pick("jellyfin-series", "ser1", "up", series)))).toEqual([["ep-bbb2", true], ["ep-bbb5", false]]);
+      expect((await pick("jellyfin-series", "ser1", "watched", series))!.hud).toBe("Watched: Chapter Four: Commit ... to YOU");
+      expect(calls("POST", "/jellyfin/UserPlayedItems/bbb2")).toHaveLength(2);
       // Play on a series plays what is next.
       expect((await pick("jellyfin", "item:ccc3", "play"))!.toast).toMatchObject({ title: "No episode to play" });
       // Play on: the sessions, then the browser and the Apple TV app while closed; Enter resumes there and checks it started, cmd+Enter from the beginning.

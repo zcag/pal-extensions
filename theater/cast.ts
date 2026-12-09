@@ -86,7 +86,7 @@ export async function targetRows(ctx?: Ctx): Promise<Item[]> {
     const here = (t: Target) => (t.kind === "browser" ? "in the browser" : t.kind === "tv" ? "on the Apple TV" : "here");
     const rows = list.map((t): Item => ({
       id: t.id, name: t.name, subtitle: t.subtitle,
-      icon: tinted(t.kind === "browser" ? GLYPH.web : GLYPH.cast, t.kind === "browser" ? "blue" : t.kind === "tv" ? "indigo" : "violet"),
+      icon: tinted(KIND_GLYPH[kindOf(t)], t.session?.NowPlayingItem ? "green" : t.kind === "session" ? "violet" : "slate"),
       accessories: t.session?.NowPlayingItem ? [{ tag: "playing", color: "green" }] : [],
       actions: [
         { id: "play", title: resumeAt > 0 ? `${a.from ? "Continue" : "Resume"} ${here(t)} at ${runtime(resumeAt)}` : `Play ${here(t)}` },

@@ -56,7 +56,7 @@ export async function libraryItems(lib: string, q: string): Promise<{ items: JfI
   });
 }
 export const episodes = async (series: string) => (await api<{ Items: JfItem[] }>("jellyfin", `/Shows/${series}/Episodes`, { query: { userId: await userId(), fields: FIELDS } })).Items;
-const seriesNextUp = async (series: string) => (await api<{ Items: JfItem[] }>("jellyfin", "/Shows/NextUp", { query: { userId: await userId(), seriesId: series, limit: 1, fields: FIELDS } })).Items[0];
+export const seriesNextUp = async (series: string) => (await api<{ Items: JfItem[] }>("jellyfin", "/Shows/NextUp", { query: { userId: await userId(), seriesId: series, limit: 1, fields: FIELDS } })).Items[0];
 const item = async (id: string) => api<JfItem>("jellyfin", `/Items/${id}`, { query: { userId: await userId(), fields: FIELDS } });
 /** The item as the server has it now (the position another device just saved), kept for the rows. */
 export const fresh = async (id: string) => remember(await item(id));
@@ -71,9 +71,10 @@ export const control = (session: string, command: "PlayPause" | "Pause" | "Unpau
 /** Seeks a session to `seconds` (Jellyfin counts in 100 ns ticks). */
 export const seekTo = (session: string, seconds: number) => api("jellyfin", `/Sessions/${session}/Playing/Seek`, { method: "POST", query: { seekPositionTicks: String(Math.round(seconds * 1e7)) }, text: true });
 
-/** The poster: the item's own primary image, else its series' (an episode), else nothing. Jellyfin serves images without a key. */
+/** The poster: an episode's series' (its own primary picture is a still), else the item's own primary image, else nothing. Jellyfin serves images without a key. */
 export function poster(it: JfItem, h = POSTER_H): string | undefined {
   const base = conf("jellyfin").url;
+  if (it.Type === "Episode" && it.SeriesId) return `${base}/Items/${it.SeriesId}/Images/Primary?fillHeight=${h}&fillWidth=${Math.round(h * 2 / 3)}&quality=85`;
   if (it.ImageTags?.Primary) return `${base}/Items/${it.Id}/Images/Primary?fillHeight=${h}&fillWidth=${Math.round(h * 2 / 3)}&quality=85&tag=${it.ImageTags.Primary}`;
   if (it.SeriesId) return `${base}/Items/${it.SeriesId}/Images/Primary?fillHeight=${h}&fillWidth=${Math.round(h * 2 / 3)}&quality=85`;
   if (it.AlbumId) return `${base}/Items/${it.AlbumId}/Images/Primary?fillHeight=${h}&fillWidth=${h}&quality=85`;
@@ -217,20 +218,6 @@ export async function libraryItemRows(q: string, ctx?: Ctx): Promise<Item[]> {
   });
 }
 
-/** One series: what is next, then every episode under its season. */
-export async function seriesRows(ctx?: Ctx): Promise<Item[]> {
-  const series = (ctx?.args as { series?: string } | undefined)?.series;
-  if (!series) return [];
-  return guard(async () => {
-    const [eps, next] = await Promise.all([episodes(series), seriesNextUp(series).catch(() => undefined)]);
-    const short = (it: JfItem) => `${it.IndexNumber ?? "?"}. ${it.Name}`;
-    const rows: Item[] = [];
-    if (next) rows.push({ ...itemRow(next, "Next Up", nameOf(next)), id: `next:${next.Id}` });
-    for (const it of eps) rows.push(itemRow(it, it.SeasonName ?? (it.ParentIndexNumber !== undefined ? `Season ${it.ParentIndexNumber}` : "Episodes"), short(it)));
-    return rows.length ? rows : [hint("none", "No episodes", "Jellyfin has no episodes of this series yet", { icon: GLYPH.jellyfin })];
-  });
-}
-
 /** One row per session that plays something: user, device, the item, the position. */
 export function sessionRow(s: JfSession, section?: string): Item {
   const it = s.NowPlayingItem!;
@@ -276,7 +263,6 @@ export async function pick(id: string, action?: string, ctx?: Ctx): Promise<Effe
     if (action === "open") return { open: `${conf("jellyfin").url}/web/#/list?parentId=${id.slice(4)}` };
     return { push: { extension: "theater", palette: "jellyfin-library", args: { lib: id.slice(4) }, title: v?.Name ?? "Library", placeholder: `Search ${v?.Name ?? "the library"}` } };
   }
-  if (id.startsWith("next:")) id = `item:${id.slice(5)}`;
   if (id.startsWith("session:")) {
     const sid = id.slice(8);
     const s = (await sessions()).find((x) => x.Id === sid);
@@ -298,7 +284,7 @@ export async function pick(id: string, action?: string, ctx?: Ctx): Promise<Effe
   const what = all.length > 1 ? `${all.length} items` : it.Name;
   switch (action) {
     case "copy": return { copy: all.map((x) => webUrl(x.Id)).join("\n") };
-    case "episodes": return { push: { extension: "theater", palette: "jellyfin-series", args: { series: it.Id }, title: it.Name, placeholder: "An episode" } };
+    case "episodes": return { push: { extension: "theater", palette: "jellyfin-series", args: { series: it.Id }, title: it.Name } };
     case "play": {
       if (it.Type !== "Series") return playOnPicker(it);
       const next = await seriesNextUp(it.Id).catch(() => undefined) ?? (await episodes(it.Id))[0];
@@ -326,7 +312,7 @@ export async function pick(id: string, action?: string, ctx?: Ctx): Promise<Effe
 }
 
 /** The device picker (cast.ts) for the item: resumed where it was left, or moved from the session `from` at `at` ticks. */
-function playOnPicker(it: JfItem, move?: { from: string; at: number }): Effect {
+export function playOnPicker(it: JfItem, move?: { from: string; at: number }): Effect {
   const verb = move ? "Move" : progress(it) > 0.01 && !it.UserData?.Played ? "Resume" : "Play";
   return { push: { extension: "theater", palette: "jellyfin-play", args: { item: it.Id, name: nameOf(it), ...move }, title: `${verb} ${truncate(nameOf(it), 30)} on`, placeholder: "A device" } };
 }
