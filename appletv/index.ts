@@ -235,9 +235,31 @@ onOpen((l: Level) => {
 
 // ---- the bar item ---------------------------------------------------------------------------------------
 
+/**
+ * The title another extension's player shows on a strip as this same
+ * playback (`same: ["ext:appletv"]`: Theater's Jellyfin session in the
+ * TV's Jellyfin app): while it shows ours, the item steps aside so the
+ * title is on the bar once. Read again on every other provider's publish
+ * and every render.
+ */
+let elsewhere: string | undefined;
+async function lookElsewhere(): Promise<boolean> {
+  const was = elsewhere;
+  try {
+    elsewhere = (await controls.all("player")).find((s) => s.provider.key !== NAME && s.item_shown === true && s.state !== "stopped" && (s.same ?? []).includes(`ext:${NAME}`))?.title;
+  } catch { elsewhere = undefined; }
+  return was !== elsewhere;
+}
+controls.onChange((c) => {
+  if (c.control !== "player" || c.provider === NAME) return;
+  void lookElsewhere().then((moved) => { if (moved) push(); });
+}, NAME);
+const shownElsewhere = (title?: string) => !!title && !!elsewhere?.toLowerCase().includes(title.toLowerCase());
+
 async function barItem(): Promise<BarItem> {
   const dev = current(await paired());
   if (!dev) return { hidden: true };
+  await lookElsewhere();
   const menu = { view: renderRemote(await remoteState("compact")) };
   // A link just copied: the item comes up to offer it, whatever plays.
   if (offer && offerFresh(OFFER_BAR_MS)) {
@@ -253,6 +275,7 @@ async function barItem(): Promise<BarItem> {
   const icon = pic ? { image: pic } : G.tv;
   if (power === "off") return { hidden: true, empty: { icon: G.tv, tooltip: `${dev.name} is asleep`, menu } };
   if (!loaded && barCfg.when === "playing") return { hidden: true, empty: { icon: G.tv, tooltip: `${dev.name}: nothing playing`, menu } };
+  if (loaded && shownElsewhere(n!.title)) return { hidden: true, states: { power, playing: n!.state === "playing", app: app?.name ?? null, title: n!.title ?? null }, empty: { icon: G.tv, tooltip: `${dev.name}: ${n!.title}, on the bar already`, menu } };
   const t = loaded ? titles(n!, app?.name) : undefined;
   const title = t ? [t.title, t.sub && !n!.series ? t.sub : undefined].filter(Boolean).join(" · ") : app?.name ?? "Home Screen";
   return {
