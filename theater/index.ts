@@ -320,6 +320,7 @@ export default {
     "shelfmark-releases": { placeholder: "A release", list: (_q, ctx) => shelfmark.releaseRows(ctx), pick: shelfmark.pick },
     bazarr: { placeholder: "A title wanting subtitles", list: (_q, ctx) => bazarr.rows(!!ctx?.refresh), pick: bazarr.pick },
   },
+  dispose: () => watch.stopTick(),
   bar: {
     downloads: { render: renderDownloads, onAction: downloadsAction },
     playing: { render: renderPlaying, onAction: (action, ctx) => watch.action(action, ctx?.values) },

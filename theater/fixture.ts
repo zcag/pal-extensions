@@ -70,7 +70,10 @@ M.JF_EPISODES.ser1 = [
   ...SEASON1.map(([n, o], i) => episode(i === 3 ? "barry" : i === 4 ? "barry5" : `tos1${i + 1}`, 1, i + 1, n!, o!, i < 3, `2025-0${3 + Math.floor(i / 2)}-${String(4 + (i % 2) * 7).padStart(2, "0")}T20:00:00Z`)),
   ...SEASON2.map((n, i) => episode(`tos2${i + 1}`, 2, i + 1, n, "", false, `2026-0${2 + Math.floor(i / 2)}-${String(5 + (i % 2) * 7).padStart(2, "0")}T20:00:00Z`)),
 ];
-Object.assign(M.JF_ITEMS.barry, { Chapters: [{ StartPositionTicks: 0, Name: "Opening" }, { StartPositionTicks: 16_000_000_000, Name: "End Credits" }] });
+// The episode playing: an intro and the credits as segments, two audio tracks and the subtitles a release carries.
+const sub = (Index: number, DisplayTitle: string) => ({ Type: "Subtitle", Index, DisplayTitle });
+Object.assign(M.JF_ITEMS.barry, { MediaStreams: [{ Type: "Audio", Index: 1, DisplayTitle: "English - Dolby Digital+ - 5.1 - Default", IsDefault: true }, { Type: "Audio", Index: 2, DisplayTitle: "Dutch - AAC - Stereo" }, sub(3, "English - SUBRIP"), sub(4, "SDH - English - Hearing Impaired - SUBRIP"), sub(5, "Dutch - SUBRIP"), sub(6, "German - SUBRIP"), sub(7, "French - SUBRIP"), sub(8, "Turkish - SUBRIP")] });
+M.JF_SEGMENTS.bbb2 = [{ Type: "Intro", StartTicks: 0, EndTicks: 900_000_000 }, { Type: "Outro", StartTicks: 16_000_000_000, EndTicks: 17_791_630_000 }];
 /** Every picture address with a token swapped for its poster (before `settle`, which would inline the mock's few bytes). */
 const withPosters = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/https?:\/\/[^\s"')\]]+/g, (url) => {
   const key = Object.keys(drawn).find((k) => url.includes(k));
@@ -113,13 +116,16 @@ try {
   // The Apple TV's Jellyfin app (the setting) plays what the bar shows; the TV mock's Barry session moved to it.
   Object.assign(M.JF_SESSIONS[0]!, { DeviceName: "Apple TV", Client: "Neptune" });
   const playing = await host.render("theater", "playing", { reason: "cli" });
+  const subtitles = await host.barAction("theater", "playing", "tracks:subs");
   const barFixture = {
     key: "theater/playing",
     title: manifest.bar.playing.title,
     item: playing,
+    effects: { "tracks:subs": subtitles },
     shots: {
       "menubar": { target: "menubar", caption: "On the menu bar: what plays, the position as a fill" },
-      "popover": { target: "menubar", popover: true, caption: "A click opens the remote: the backdrop, when the credits roll and when it ends, the transport, the devices to move it to in one click, and what is next" },
+      "popover": { target: "menubar", popover: true, caption: "A click opens the remote: the backdrop, the intro and the credits marked on the bar with when they roll, the transport, audio and subtitles, and the devices to move it to in one click" },
+      "popover-subtitles": { target: "menubar", popover: true, keys: ["c", "wait:300"], caption: "c lists the subtitles the episode has, a click switches the TV to one; a lists the audio tracks" },
       "sketchybar": { target: "sketchybar", caption: "On sketchybar: what plays, muted while paused" },
     },
   };

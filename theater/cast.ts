@@ -31,8 +31,8 @@ export type Target = { id: string; key: string; name: string; subtitle: string; 
 const keyOf = (s: jf.JfSession, app = tvApp()) => (isWeb(s) ? "browser" : isTv(s, app) ? "tv" : `dev:${s.DeviceName}`);
 
 /** Every place to play, the sessions first; the browser and the Apple TV while no session of theirs is open. */
-export async function targets(): Promise<Target[]> {
-  const [all, tvOk] = await Promise.all([jf.sessions(true), appleTvOn()]);
+export async function targets(fresh = true): Promise<Target[]> {
+  const [all, tvOk] = await Promise.all([jf.sessions(fresh), appleTvOn()]);
   const app = tvApp();
   const out: Target[] = all.filter(controllable).map((s) => ({
     id: `session:${s.Id}`, key: keyOf(s, app), name: isWeb(s) ? "Browser" : s.DeviceName ?? s.Client ?? s.Id, session: s, kind: "session",

@@ -1244,7 +1244,7 @@
     },
     "playing": {
       "title": "Now Playing",
-      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote: the title's backdrop and logo, when the credits roll and when it ends, back and forward 30 s, play or pause, stop, a click on the bar seeks, the devices as cards (a click moves what plays there, the browser and the Apple TV app opened first), and what is next as posters. With nothing playing it is a shelf of what you were watching, the chosen one large with Resume; the item hides then, keeping its glyph for a strip that wants it.",
+      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote: the title's backdrop and logo, the position moving by the second with the intro and the credits marked on it (Intro Skipper's segments) and when they roll, Skip intro while in one and the next episode in the credits, back and forward 30 s, play or pause, stop, audio and subtitles, the devices as cards (a click moves what plays there, the browser and the Apple TV app opened first), and what is next as posters. With nothing playing it is a shelf of what you were watching, the chosen one large with Resume; the item hides then, keeping its glyph for a strip that wants it.",
       "refresh": {
         "every": 30,
         "on": [
@@ -1258,19 +1258,19 @@
           "title": "Playing",
           "item": {
             "icon": "󰐊",
-            "title": "Harbour Lights S1E4 · The Lighthouse Keeper",
+            "title": "Tears of Steel S1E4 · Memory",
             "progress": 0.5,
-            "tooltip": "Harbour Lights S1E4 · The Lighthouse Keeper on Apple TV"
+            "tooltip": "Tears of Steel S1E4 · Memory on Apple TV"
           }
         },
         "paused": {
           "title": "Paused",
           "item": {
             "icon": "󰏤",
-            "title": "The Salt Road",
+            "title": "Sintel",
             "color": "muted",
             "progress": 0.07,
-            "tooltip": "The Salt Road on Browser, paused"
+            "tooltip": "Sintel on Browser, paused"
           }
         },
         "idle": {
@@ -1300,6 +1300,18 @@
         {
           "keys": "x",
           "title": "Stop"
+        },
+        {
+          "keys": "s",
+          "title": "Skip the intro, recap or ad playing"
+        },
+        {
+          "keys": "n",
+          "title": "Play the next episode (in the credits)"
+        },
+        {
+          "keys": "a, c",
+          "title": "Choose the audio track, the subtitles"
         },
         {
           "keys": "1-9",
@@ -1530,7 +1542,8 @@
       "Jellyseerr requests to approve or decline, and new requests from a title search",
       "Radarr, Sonarr and Lidarr: queue, calendar, wanted and history; add a title with the default profile",
       "SABnzbd and qBittorrent as one downloads queue: pause, resume, delete, limit the speed",
-      "Now Playing on the bar: the backdrop of what plays and when it ends, a remote that pauses, skips, seeks and moves it to another device in one click, and a shelf of what you were halfway through",
+      "Now Playing on the bar: the backdrop of what plays and when it ends, Skip intro and the next episode when Jellyfin knows the segments, audio and subtitles, a remote that pauses, seeks and moves it to another device in one click, and a shelf of what you were halfway through",
+      "Each series as a page: its seasons as tabs with what is left of each, the episodes with their stills, how far in and watched",
       "Bar items for download speed, pending requests and the arr queue, hidden when idle"
     ],
     "permissions": [
@@ -1573,7 +1586,18 @@
       },
       {
         "file": "bar-popover.png",
-        "caption": "A click opens the remote: the backdrop, when the credits roll and when it ends, the transport, the devices to move it to in one click, and what is next",
+        "caption": "A click opens the remote: the backdrop, the intro and the credits marked on the bar with when they roll, the transport, audio and subtitles, and the devices to move it to in one click",
+        "kind": "bar",
+        "box": [
+          280,
+          64,
+          840,
+          960
+        ]
+      },
+      {
+        "file": "bar-popover-subtitles.png",
+        "caption": "c lists the subtitles the episode has, a click switches the TV to one; a lists the audio tracks",
         "kind": "bar",
         "box": [
           280,

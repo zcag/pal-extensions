@@ -557,14 +557,45 @@ describe("theater", () => {
         // The devices as cards saying what each does, the one in use lit; Up next leaves out what plays, so its next episode is there, and rings nothing until the arrows move.
         expect(nodes(v.tree, "stack").filter((n: any) => n.action?.startsWith("device:")).map((n: any) => [...nodes(n, "text").slice(1).map((t: any) => t.value), n.surface === "sunken" ? "" : "lit"])).toEqual([["Living room TV", "playing", "lit"], ["iPhone", "ready", ""], ["Browser", "opens a tab", ""], ["Apple TV", "opens Neptune", ""]]);
         expect(v.actions!.filter((a) => /^(play|focus):/.test(a.id)).map((a) => a.id)).toEqual(["focus:aaa1", "focus:bbb5", "focus:vvv6"]);
-        expect(nodes(v.tree, "text").map((n: any) => n.value)).toContain("ends 10:44");
+        expect(nodes(v.tree, "text").map((n: any) => n.value)).toContain("credits 10:41  ·  ends 10:44");
         expect(v.actions!.find((a) => a.id === "device:dev:iPhone")!.title).toBe("Move to iPhone");
         await host.barAction("theater", "playing", "playpause");
         expect(calls("POST", "/jellyfin/Sessions/s1/Playing/PlayPause").length).toBeGreaterThanOrEqual(1);
         await host.barAction("theater", "playing", "fwd");
         expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=9195815000");
+        // The bar is a part per segment: the slider in the episode's part seeks within it, a click on the credits jumps to them.
+        expect(nodes(v.tree, "stack").filter((n: any) => n.key?.startsWith("part-")).map((n: any) => [n.action ?? nodes(n, "slider")[0]!.action, Math.round(n.flex)])).toEqual([["jump:0", 60], ["seek", 1540], ["jump:2", 179]]);
         await host.barAction("theater", "playing", "seek", { reason: "open", values: { value: "0.25" } });
-        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=4447907500");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=4450000000");
+        await host.barAction("theater", "playing", "jump:2");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=16000000000");
+        // In the intro, a button past it; in the credits, the next episode.
+        JF_SESSIONS[0]!.PlayState.PositionTicks = 300_000_000;
+        const intro = viewOf(await host.render("theater", "playing", { reason: "cli" }));
+        expect(nodes(intro.tree, "tile").find((n: any) => n.action === "skip")).toMatchObject({ text: "\u{f04ad}  Skip intro", sub: "0:30 left of it" });
+        await host.barAction("theater", "playing", "skip");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=600000000");
+        JF_SESSIONS[0]!.PlayState.PositionTicks = 16_500_000_000;
+        const credits = viewOf(await host.render("theater", "playing", { reason: "cli" }));
+        expect(nodes(credits.tree, "tile").find((n: any) => n.action === "next-ep")).toMatchObject({ text: "\u{f04ad}  Next: S1 E5 Chapter Five: Do Your Job" });
+        // Audio and subtitles: a pill each saying what is on; c opens the subtitles in the art's place, a click on one switches to it.
+        const pills = (v: View, prefix: string) => nodes(v.tree, "stack").filter((n: any) => n.action?.startsWith(prefix)).map((n: any) => [(nodes(n, "text")[1] as any).value, n.surface !== "sunken"]);
+        expect(pills(credits, "tracks:")).toEqual([["English · Stereo", false], ["Subtitles", false]]);
+        const subs = viewOf(await host.barAction("theater", "playing", "tracks:subs"));
+        expect(pills(subs, "subs:")).toEqual([["Off", false], ["English", false], ["Turkish", false]]);
+        expect(nodes(subs.tree, "image").some((n: any) => n.key?.startsWith("hero-"))).toBe(false);
+        await host.barAction("theater", "playing", "subs:4");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Command").at(-1)!.body).toEqual({ Name: "SetSubtitleStreamIndex", Arguments: { Index: "4" } });
+        expect(pills(viewOf(await host.barAction("theater", "playing", "tracks:subs")), "subs:").find((p) => p[1])).toEqual(["Turkish", true]);
+        await host.barAction("theater", "playing", "tracks:subs");
+        JF_SESSIONS[0]!.PlayState.PositionTicks = 8_895_815_000;
+        // Open, the popover is pushed a new tree every second; closed, the pushes stop.
+        host.viewShown("theater", { bar: "playing" }, "playing", true);
+        await host.advanceUntil(1000, () => host.viewUpdates("theater", { bar: "playing" }).length > 0, "a push");
+        host.viewHidden("theater", { bar: "playing" }, "playing", true);
+        const pushed = host.viewUpdates("theater", { bar: "playing" }).length;
+        await host.advance(3000);
+        expect(host.viewUpdates("theater", { bar: "playing" })).toHaveLength(pushed);
         // Enter plays the cursor's title on the device in use, resumed.
         expect(await host.barAction("theater", "playing", "play")).toMatchObject({ hud: "Playing on Living room TV" });
         expect(calls("POST", "/jellyfin/Sessions/s1/Playing").at(-1)!.path).toContain("itemIds=aaa1&startPositionTicks=4326000000");

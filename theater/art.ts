@@ -35,8 +35,18 @@ const svgUrl = (svg: string) => `data:image/svg+xml,${svg.replace(/%/g, "%25").r
  * behind itself. Undefined when the item has no picture at all.
  */
 export async function hero(it: JfItem, poster: string | undefined, w: number, h: number): Promise<string | undefined> {
-  const bu = backdropUrl(it), lu = logoUrl(it);
+  const bu = backdropUrl(it), lu = logoUrl(it), key = `${bu}|${lu}|${poster}|${w}|${h}`;
+  if (heroes.has(key)) return heroes.get(key);
   const [bg, logo, front] = await Promise.all([bu && imageData(bu), lu && imageData(lu), poster && imageData(poster)]);
+  if (heroes.size >= HEROES_KEPT) heroes.delete(heroes.keys().next().value!);
+  heroes.set(key, compose(bg, logo, front, w, h));
+  return heroes.get(key);
+}
+
+const HEROES_KEPT = 24;
+const heroes = new Map<string, string | undefined>();
+
+function compose(bg: string | undefined, logo: string | undefined, front: string | undefined, w: number, h: number): string | undefined {
   if (!bg && !front) return;
   const pad = Math.round(h * 0.09), lw = Math.round(w * 0.46), lh = Math.round(h * 0.3);
   const layers = bg

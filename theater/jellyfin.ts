@@ -12,10 +12,13 @@ export type JfItem = {
   Id: string; Name: string; Type: string; ServerId?: string; SeriesName?: string; SeriesId?: string; SeasonName?: string; IndexNumber?: number; ParentIndexNumber?: number;
   ProductionYear?: number; Overview?: string; RunTimeTicks?: number; CommunityRating?: number; OfficialRating?: string; Genres?: string[]; Album?: string; AlbumArtist?: string; Artists?: string[];
   CollectionType?: string; ImageTags?: { Primary?: string; Thumb?: string; Logo?: string }; ParentThumbItemId?: string; BackdropImageTags?: string[]; ParentBackdropItemId?: string; ParentLogoItemId?: string;
-  Chapters?: { StartPositionTicks: number; Name?: string }[]; AlbumId?: string; PremiereDate?: string; DateCreated?: string; Status?: string; ChildCount?: number;
+  Chapters?: { StartPositionTicks: number; Name?: string }[]; MediaStreams?: JfStream[]; AlbumId?: string; PremiereDate?: string; DateCreated?: string; Status?: string; ChildCount?: number;
   UserData?: { Played?: boolean; PlaybackPositionTicks?: number; PlayCount?: number; IsFavorite?: boolean; UnplayedItemCount?: number; LastPlayedDate?: string };
 };
-export type JfSession = { Id: string; UserName?: string; DeviceName?: string; Client?: string; RemoteEndPoint?: string; LastActivityDate?: string; SupportsRemoteControl?: boolean; SupportsMediaControl?: boolean; NowPlayingItem?: JfItem; PlayState?: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
+export type JfStream = { Type: string; Index: number; DisplayTitle?: string; Language?: string; IsDefault?: boolean; IsForced?: boolean };
+export type JfSession = { Id: string; UserName?: string; DeviceName?: string; Client?: string; RemoteEndPoint?: string; LastActivityDate?: string; SupportsRemoteControl?: boolean; SupportsMediaControl?: boolean; SupportedCommands?: string[]; NowPlayingItem?: JfItem; PlayState?: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string; AudioStreamIndex?: number; SubtitleStreamIndex?: number } };
+/** A stretch of an item Jellyfin knows the kind of (Intro Skipper and the like fill them in): an intro, a recap, the credits. */
+export type JfSegment = { Type: "Intro" | "Outro" | "Recap" | "Preview" | "Commercial" | "Unknown"; StartTicks: number; EndTicks: number };
 type JfUser = { Id: string; Name: string; Policy?: { IsAdministrator?: boolean } };
 
 const FIELDS = "Overview,Genres,DateCreated,ProductionYear";
@@ -37,7 +40,9 @@ export async function userId(): Promise<string> {
 }
 
 export const info = () => api<{ ServerName: string; Version: string; Id: string }>("jellyfin", "/System/Info/Public", { timeout: 3500 });
-export const sessions = (refresh = false) => cached("jellyfin:sessions", 10_000, refresh, () => api<JfSession[]>("jellyfin", "/Sessions", { query: { activeWithinSeconds: 960 } }));
+/** When the sessions were last read: a playing session's position has moved on by the time since. */
+export let sessionsAt = 0;
+export const sessions = (refresh = false) => cached("jellyfin:sessions", 10_000, refresh, async () => { const list = await api<JfSession[]>("jellyfin", "/Sessions", { query: { activeWithinSeconds: 960 } }); sessionsAt = Date.now(); return list; });
 export const playing = async (refresh = false) => (await sessions(refresh)).filter((s) => s.NowPlayingItem);
 export const resume = async (refresh = false) => cached("jellyfin:resume", 60_000, refresh, async () => (await api<{ Items: JfItem[] }>("jellyfin", "/UserItems/Resume", { query: { userId: await userId(), limit: 20, mediaTypes: "Video", fields: FIELDS } })).Items);
 export const latest = async (refresh = false) => cached("jellyfin:latest", 60_000, refresh, async () => api<JfItem[]>("jellyfin", "/Items/Latest", { query: { userId: await userId(), limit: 24, includeItemTypes: "Movie,Series,Episode", fields: FIELDS } }));
@@ -55,7 +60,9 @@ export async function libraryItems(lib: string, q: string): Promise<{ items: JfI
     return { items: newest.Items, total: all.TotalRecordCount, newest: true };
   });
 }
-export const episodes = async (series: string) => (await api<{ Items: JfItem[] }>("jellyfin", `/Shows/${series}/Episodes`, { query: { userId: await userId(), fields: FIELDS } })).Items;
+export const episodes = async (series: string, refresh = false) => cached(`jellyfin:eps:${series}`, 60_000, refresh, async () => (await api<{ Items: JfItem[] }>("jellyfin", `/Shows/${series}/Episodes`, { query: { userId: await userId(), fields: FIELDS } })).Items);
+/** The item's segments, none when the server has no segment provider. */
+export const segments = (id: string) => cached(`jellyfin:segments:${id}`, 600_000, false, async () => (await api<{ Items: JfSegment[] }>("jellyfin", `/MediaSegments/${id}`)).Items).catch(() => [] as JfSegment[]);
 export const seriesNextUp = async (series: string) => (await api<{ Items: JfItem[] }>("jellyfin", "/Shows/NextUp", { query: { userId: await userId(), seriesId: series, limit: 1, fields: FIELDS } })).Items[0];
 const item = async (id: string) => api<JfItem>("jellyfin", `/Items/${id}`, { query: { userId: await userId(), fields: FIELDS } });
 /** The item as the server has it now (the position another device just saved), kept for the rows. */
@@ -68,6 +75,8 @@ export const playOn = (session: string, itemId: string, startTicks?: number) => 
 /** Shows the item's page on the session, for a client that does not take PlayNow. */
 export const display = (session: string, it: JfItem) => api("jellyfin", `/Sessions/${session}/Viewing`, { method: "POST", query: { itemType: it.Type, itemId: it.Id, itemName: it.Name }, text: true });
 export const control = (session: string, command: "PlayPause" | "Pause" | "Unpause" | "Stop" | "NextTrack" | "PreviousTrack") => api("jellyfin", `/Sessions/${session}/Playing/${command}`, { method: "POST", text: true });
+/** A general command to the session's client (`SetAudioStreamIndex`, `SetSubtitleStreamIndex`), when it lists it in `SupportedCommands`. */
+export const command = (session: string, name: string, args: Record<string, string>) => api("jellyfin", `/Sessions/${session}/Command`, { body: { Name: name, Arguments: args }, text: true });
 /** Seeks a session to `seconds` (Jellyfin counts in 100 ns ticks). */
 export const seekTo = (session: string, seconds: number) => api("jellyfin", `/Sessions/${session}/Playing/Seek`, { method: "POST", query: { seekPositionTicks: String(Math.round(seconds * 1e7)) }, text: true });
 

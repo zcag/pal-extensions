@@ -22,7 +22,7 @@ const seasonOf = (it: jf.JfItem) => it.ParentIndexNumber ?? 1;
 
 async function page(series: string, fresh = false): Promise<Page> {
   const [eps, next, info] = await Promise.all([
-    cached(`jellyfin:eps:${series}`, 60_000, fresh, () => jf.episodes(series)),
+    jf.episodes(series, fresh),
     jf.seriesNextUp(series).catch(() => undefined),
     cached(`jellyfin:series:${series}`, 300_000, false, () => jf.fresh(series)).catch(() => undefined),
   ]);

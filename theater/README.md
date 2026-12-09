@@ -20,7 +20,7 @@ you fill in light up.
 | Jellyfin | `theater-jellyfin` | live, 60 s | plays or resumes the item on a device; a series lists its episodes |
 | Browse Jellyfin | `theater-jellyfin-browse` | list | lists the library |
 | Library | `theater-jellyfin-library` | input, pushed from Browse | as Jellyfin |
-| Episodes | `theater-jellyfin-series` | pushed from a series | plays or resumes the episode on a device |
+| Episodes | `theater-jellyfin-series` | pushed from a series | a page: the backdrop, the seasons as tabs, episode cards; Enter plays or resumes on a device, `w` marks watched |
 | Search Jellyfin | `theater-jellyfin-search` | input | as Jellyfin |
 | Now Playing on Jellyfin | `theater-jellyfin-playing` | live, 30 s | opens the item; `cmd+m` moves it to another device |
 | Play on | `theater-jellyfin-play` | pushed from Play or Move | plays the item there (below) |
@@ -80,7 +80,7 @@ setting.
 
 | service | reads | writes |
 | --- | --- | --- |
-| Jellyfin | `/System/Info/Public`, `/Users`, `/Sessions?activeWithinSeconds=960`, `/UserItems/Resume`, `/Shows/NextUp`, `/Items/Latest`, `/UserViews`, `/Items?parentId=` (a library), `/Shows/{id}/Episodes`, `/Items?searchTerm=`, `/Items/{id}`; posters `/Items/{id}/Images/Primary` (no key needed) | `POST`/`DELETE /UserPlayedItems/{id}`, `POST`/`DELETE /UserFavoriteItems/{id}`, `POST /Sessions/{id}/Playing?playCommand=PlayNow&itemIds=&startPositionTicks=`, `POST /Sessions/{id}/Playing/PlayPause`, `.../Pause`, `.../Seek`, `.../Stop`, `POST /Sessions/{id}/Viewing` (shows an item's page) |
+| Jellyfin | `/System/Info/Public`, `/Users`, `/Sessions?activeWithinSeconds=960`, `/UserItems/Resume`, `/Shows/NextUp`, `/Items/Latest`, `/UserViews`, `/Items?parentId=` (a library), `/Shows/{id}/Episodes`, `/Items?searchTerm=`, `/Items/{id}`, `/MediaSegments/{id}` (intro, credits); pictures `/Items/{id}/Images/Primary`, `Backdrop/0`, `Logo`, `Thumb` (no key needed) | `POST`/`DELETE /UserPlayedItems/{id}`, `POST`/`DELETE /UserFavoriteItems/{id}`, `POST /Sessions/{id}/Playing?playCommand=PlayNow&itemIds=&startPositionTicks=`, `POST /Sessions/{id}/Playing/PlayPause`, `.../Pause`, `.../Seek`, `.../Stop`, `POST /Sessions/{id}/Viewing` (shows an item's page), `POST /Sessions/{id}/Command` (`SetAudioStreamIndex`, `SetSubtitleStreamIndex`) |
 | Jellyseerr | `/api/v1/status`, `/settings/public` (4K flags), `/request/count`, `/request?filter=&take=&sort=added`, `/movie/{tmdb}`, `/tv/{tmdb}`, `/search?query=`; posters from `image.tmdb.org` | `POST /request/{id}/approve`, `.../decline`, `POST /request { mediaType, mediaId, is4k, seasons }` |
 | Radarr, Sonarr (`/api/v3`), Lidarr (`/api/v1`) | `/system/status`, `/health`, `/queue`, `/calendar?start&end`, `/wanted/missing`, `/history`, `/importlist`, `/qualityprofile`, `/rootfolder`, `/metadataprofile`, `/{movie,series,artist}/lookup?term=` | `DELETE /queue/{id}?removeFromClient=true&blocklist=false`, `POST /command` (`ImportListSync` with `definitionId`, `MoviesSearch`, `EpisodeSearch`, `AlbumSearch`), `POST /movie`, `/series`, `/artist` |
 | Prowlarr | `/api/v1/system/status`, `/indexer`, `/indexerstatus`, `/health`, `/search?query=&limit=` | `POST /search { guid, indexerId }` (a grab), `POST /indexer/{id}/test` |
@@ -135,10 +135,19 @@ a refused key.
   plays, then the title's backdrop with its logo over a darkened foot
   (`art.ts`: one SVG holding both pictures, since a view's image takes
   data urls; the poster blurred behind itself when there is no
-  backdrop), the series and episode code over the name, a bar a click
-  seeks on with the clock time the credits roll (a "credits" chapter at
-  least two minutes from the end) and the time it ends, then the
-  transport (`left` and `right` 30 s, `space`, `x` stops), the devices as
+  backdrop), the series and episode code over the name, the position
+  (moving every second while the popover is open, a re-read every five)
+  as one bar cut into parts at the item's segments (Intro Skipper's
+  intro, recap and credits, grey; a click on one jumps to it, the slider
+  in the playing part seeks within it) with the clock time the credits
+  roll (the credits segment, else a "credits" chapter, at least two
+  minutes from the end) and the time it ends; Skip intro (`s`) while in
+  an intro, a recap or an ad, the next episode (`n`) in the credits or
+  the last minute; the transport (`left` and `right` 30 s, `space`, `x`
+  stops); audio and subtitles as two pills when the client takes those
+  commands (`a`, `c`: the choices in the art's place, a click switches;
+  a client that does not report the subtitle on gets no claim of one);
+  the devices as
   cards saying what each does (`1` to `9`; the one in use lit, a click on
   another moves what plays there), then Up next as posters. With nothing
   playing it is the way back in: the chosen title's backdrop with Resume

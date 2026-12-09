@@ -13,9 +13,9 @@ export const state = { sabPaused: false, qbitPaused: false, idle: false, qbitVer
 // ---- fixtures ----------------------------------------------------------------
 
 export const JF_USER = "dcf048d52fcb44f8851cfebd38ddf5a1";
-export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; SeriesName?: string; SeriesId?: string; SeasonName?: string; IndexNumber?: number; ParentIndexNumber?: number; ProductionYear?: number; Overview?: string; RunTimeTicks?: number; CommunityRating?: number; OfficialRating?: string; Genres?: string[]; ImageTags?: Record<string, string>; DateCreated?: string; UserData?: Record<string, unknown> }> = {
+export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; SeriesName?: string; SeriesId?: string; SeasonName?: string; IndexNumber?: number; ParentIndexNumber?: number; ProductionYear?: number; Overview?: string; RunTimeTicks?: number; CommunityRating?: number; OfficialRating?: string; Genres?: string[]; ImageTags?: Record<string, string>; DateCreated?: string; UserData?: Record<string, unknown>; MediaStreams?: { Type: string; Index: number; DisplayTitle: string; IsDefault?: boolean }[] }> = {
   snatch: { Id: "aaa1", Name: "Snatch", Type: "Movie", ProductionYear: 2000, Overview: "Unscrupulous boxing promoters.", RunTimeTicks: 61800000000, CommunityRating: 7.8, OfficialRating: "R", Genres: ["Crime", "Comedy"], ImageTags: { Primary: "t1" }, DateCreated: "2026-09-01T10:00:00Z", UserData: { Played: false, PlaybackPositionTicks: 4326000000, PlayCount: 0, IsFavorite: false } },
-  barry: { Id: "bbb2", Name: "Chapter Four: Commit ... to YOU", Type: "Episode", SeriesName: "Barry", SeriesId: "ser1", IndexNumber: 4, ParentIndexNumber: 1, ProductionYear: 2018, Overview: "Barry finds that extricating himself from Fuches is hard.", RunTimeTicks: 17791630000, CommunityRating: 7.3, ImageTags: {}, DateCreated: "2026-08-29T10:00:00Z", UserData: { Played: false, PlaybackPositionTicks: 8895815000, PlayCount: 0, IsFavorite: true } },
+  barry: { Id: "bbb2", Name: "Chapter Four: Commit ... to YOU", Type: "Episode", SeriesName: "Barry", SeriesId: "ser1", IndexNumber: 4, ParentIndexNumber: 1, ProductionYear: 2018, Overview: "Barry finds that extricating himself from Fuches is hard.", RunTimeTicks: 17791630000, CommunityRating: 7.3, ImageTags: {}, DateCreated: "2026-08-29T10:00:00Z", UserData: { Played: false, PlaybackPositionTicks: 8895815000, PlayCount: 0, IsFavorite: true }, MediaStreams: [{ Type: "Audio", Index: 1, DisplayTitle: "English - AAC - Stereo - Default", IsDefault: true }, { Type: "Audio", Index: 2, DisplayTitle: "Commentary - AAC - Stereo" }, { Type: "Subtitle", Index: 3, DisplayTitle: "English - SUBRIP" }, { Type: "Subtitle", Index: 4, DisplayTitle: "Turkish - SUBRIP" }] },
   lasso: { Id: "ccc3", Name: "Ted Lasso", Type: "Series", ProductionYear: 2020, Overview: "An American football coach in England.", CommunityRating: 8.3, ImageTags: { Primary: "t3" }, DateCreated: "2026-09-10T10:00:00Z", UserData: { Played: false, UnplayedItemCount: 4, PlaybackPositionTicks: 0, PlayCount: 0, IsFavorite: false } },
   barry5: { Id: "bbb5", Name: "Chapter Five: Do Your Job", Type: "Episode", SeriesName: "Barry", SeriesId: "ser1", SeasonName: "Season 1", IndexNumber: 5, ParentIndexNumber: 1, RunTimeTicks: 17791630000, ImageTags: {}, UserData: { Played: false, PlaybackPositionTicks: 0, IsFavorite: false } },
   venture: { Id: "vvv6", Name: "Dia de los Dangerous!", Type: "Episode", SeriesName: "The Venture Bros.", SeriesId: "ser2", SeasonName: "Season 1", IndexNumber: 1, ParentIndexNumber: 1, RunTimeTicks: 13200000000, ImageTags: {}, UserData: { Played: false, PlaybackPositionTicks: 0, IsFavorite: false } },
@@ -23,12 +23,14 @@ export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; 
 };
 export const JF_LIBS = [{ Id: "lib1", Name: "Movies", Type: "CollectionFolder", CollectionType: "movies" }, { Id: "lib2", Name: "Shows", Type: "CollectionFolder", CollectionType: "tvshows" }];
 const JF_IN_LIB: Record<string, string[]> = { lib1: ["snatch", "totoro"], lib2: ["lasso"] };
+/** An item's segments (Intro Skipper's), by item id. */
+export const JF_SEGMENTS: Record<string, { Type: string; StartTicks: number; EndTicks: number }[]> = { bbb2: [{ Type: "Intro", StartTicks: 0, EndTicks: 600_000_000 }, { Type: "Outro", StartTicks: 16_000_000_000, EndTicks: 17_791_630_000 }] };
 /** A series' episodes, in order, as keys of `JF_ITEMS`. */
 export const JF_EPISODES: Record<string, string[]> = { ser1: ["barry", "barry5"] };
-type JfSession = { Id: string; UserName: string; DeviceName: string; Client: string; RemoteEndPoint?: string; LastActivityDate: string; SupportsRemoteControl: boolean; NowPlayingItem?: (typeof JF_ITEMS)[string]; PlayState: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
+type JfSession = { Id: string; UserName: string; DeviceName: string; Client: string; RemoteEndPoint?: string; LastActivityDate: string; SupportsRemoteControl: boolean; SupportedCommands?: string[]; NowPlayingItem?: (typeof JF_ITEMS)[string]; PlayState: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
 /** The sessions as they start; `JF_SESSIONS` is what the mock answers and what a play, pause or stop changes (`resetSessions` puts it back). */
 const jfSessions = (): JfSession[] => [
-  { Id: "s1", UserName: "cagdas", DeviceName: "Living room TV", Client: "Jellyfin Tizen", LastActivityDate: "2026-09-16T10:29:00Z", SupportsRemoteControl: true, NowPlayingItem: JF_ITEMS.barry!, PlayState: { PositionTicks: 8895815000, IsPaused: false, PlayMethod: "DirectPlay" } },
+  { Id: "s1", UserName: "cagdas", DeviceName: "Living room TV", Client: "Jellyfin Tizen", LastActivityDate: "2026-09-16T10:29:00Z", SupportsRemoteControl: true, SupportedCommands: ["DisplayContent", "SetAudioStreamIndex", "SetSubtitleStreamIndex"], NowPlayingItem: JF_ITEMS.barry!, PlayState: { PositionTicks: 8895815000, IsPaused: false, PlayMethod: "DirectPlay" } },
   { Id: "s2", UserName: "guest", DeviceName: "iPhone", Client: "Swiftfin", LastActivityDate: "2026-09-16T10:20:00Z", SupportsRemoteControl: true, PlayState: {} },
 ];
 export const JF_SESSIONS = jfSessions();
@@ -117,6 +119,9 @@ export const server = Bun.serve({
         if (path === "/Items/Latest") return json([JF_ITEMS.lasso, JF_ITEMS.snatch]);
         if (path === "/UserViews") return json({ Items: JF_LIBS });
         if (path === "/Shows/NextUp") return json({ Items: q.get("seriesId") === "ser1" ? [JF_ITEMS.barry5] : q.get("seriesId") ? [] : [JF_ITEMS.barry5, JF_ITEMS.venture] });
+        const segs = /^\/MediaSegments\/(\w+)$/.exec(path);
+        if (segs) return json({ Items: JF_SEGMENTS[segs[1]!] ?? [] });
+        if (/^\/Sessions\/\w+\/Command$/.test(path)) return text("", 204);
         const eps = /^\/Shows\/(\w+)\/Episodes$/.exec(path);
         if (eps) return json({ Items: (JF_EPISODES[eps[1]!] ?? []).map((k) => JF_ITEMS[k]!) });
         if (path === "/Items" && q.get("parentId")) { const t = (q.get("searchTerm") ?? "").toLowerCase(); const items = (JF_IN_LIB[q.get("parentId")!] ?? []).map((k) => JF_ITEMS[k]!).filter((i) => i.Name.toLowerCase().includes(t)); return json({ Items: items, TotalRecordCount: items.length }); }
