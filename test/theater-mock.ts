@@ -22,7 +22,7 @@ export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; 
   totoro: { Id: "ddd4", Name: "My Neighbor Totoro", Type: "Movie", ProductionYear: 1988, Overview: "Two sisters and a forest spirit.", RunTimeTicks: 51600000000, CommunityRating: 8.1, Genres: ["Animation"], ImageTags: { Primary: "t4" }, DateCreated: "2026-06-01T10:00:00Z", UserData: { Played: true, PlaybackPositionTicks: 0, PlayCount: 2, IsFavorite: false, LastPlayedDate: "2026-09-15T20:00:00Z" } },
 };
 export const JF_LIBS = [{ Id: "lib1", Name: "Movies", Type: "CollectionFolder", CollectionType: "movies" }, { Id: "lib2", Name: "Shows", Type: "CollectionFolder", CollectionType: "tvshows" }];
-const JF_IN_LIB: Record<string, string[]> = { lib1: ["snatch", "totoro"], lib2: ["lasso"] };
+export const JF_IN_LIB: Record<string, string[]> = { lib1: ["snatch", "totoro"], lib2: ["lasso"] };
 /** An item's segments (Intro Skipper's), by item id. */
 export const JF_SEGMENTS: Record<string, { Type: string; StartTicks: number; EndTicks: number }[]> = { bbb2: [{ Type: "Intro", StartTicks: 0, EndTicks: 600_000_000 }, { Type: "Outro", StartTicks: 16_000_000_000, EndTicks: 17_791_630_000 }] };
 /** A series' episodes, in order, as keys of `JF_ITEMS`. */

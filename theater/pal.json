@@ -446,32 +446,33 @@
     },
     "jellyfin-library": {
       "title": "Library",
-      "description": "One Jellyfin library (opened from Browse Jellyfin): every title by name, or the newest of a large one; typing searches the whole library.",
-      "kind": "input",
+      "description": "One Jellyfin library (opened from Browse Jellyfin) as a wall of posters a page at a time, every title by name or the newest of a large one, each saying what is left of it; typing filters the whole library.",
+      "kind": "view",
+      "lazy": true,
       "keys": [
         {
           "keys": "enter",
-          "title": "Play or resume on a device (a series lists its episodes)"
+          "title": "A series' episodes, or play a film on a device"
         },
         {
-          "keys": "cmd+enter",
-          "title": "Play next up of a series on a device"
+          "keys": "up, down, left, right",
+          "title": "Move on the wall (the page turns at its edge)"
+        },
+        {
+          "keys": "[, ]",
+          "title": "The previous or next page"
+        },
+        {
+          "keys": "/",
+          "title": "Filter (or just type)"
+        },
+        {
+          "keys": "backspace",
+          "title": "Every title again"
         },
         {
           "keys": "cmd+o",
           "title": "Open in Jellyfin"
-        },
-        {
-          "keys": "cmd+shift+p",
-          "title": "Mark played or unplayed"
-        },
-        {
-          "keys": "cmd+f",
-          "title": "Add to or remove from favourites"
-        },
-        {
-          "keys": "cmd+c",
-          "title": "Copy the link"
         }
       ]
     },
@@ -1568,12 +1569,12 @@
         "caption": "A series as a page: the seasons as tabs with what is left of each, the episodes with their stills and how far in; it opens on the one that is next"
       },
       {
-        "file": "4-requests.png",
-        "caption": "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row"
+        "file": "4-library.png",
+        "caption": "A library as a wall of posters, each saying what is left of it; the arrows walk it, typing filters the whole library"
       },
       {
-        "file": "5-sonarr.png",
-        "caption": "Sonarr: its commands, its health, an import stuck in the queue with the reason, and what airs this week"
+        "file": "5-requests.png",
+        "caption": "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row"
       },
       {
         "file": "6-downloads.png",

@@ -216,17 +216,6 @@ export async function libraryRows(refresh: boolean): Promise<Item[]> {
   })));
 }
 
-/** One library: what matches the query, else everything by name, else (a large one) the newest. */
-export async function libraryItemRows(q: string, ctx?: Ctx): Promise<Item[]> {
-  const lib = (ctx?.args as { lib?: string } | undefined)?.lib;
-  if (!lib) return [];
-  return guard(async () => {
-    const r = await libraryItems(lib, q.trim());
-    const section = q.trim() ? undefined : r.newest ? `Newest of ${r.total}, type to search them all` : undefined;
-    return r.items.length ? r.items.map((it) => itemRow(it, section)) : [hint("none", "Nothing found", q.trim() ? `Nothing in this library matches “${q.trim()}”` : "This library is empty", { icon: GLYPH.jellyfin })];
-  });
-}
-
 /** One row per session that plays something: user, device, the item, the position. */
 export function sessionRow(s: JfSession, section?: string): Item {
   const it = s.NowPlayingItem!;
@@ -270,7 +259,7 @@ export async function pick(id: string, action?: string, ctx?: Ctx): Promise<Effe
   if (id.startsWith("lib:")) {
     const v = (await views()).find((x) => x.Id === id.slice(4));
     if (action === "open") return { open: `${conf("jellyfin").url}/web/#/list?parentId=${id.slice(4)}` };
-    return { push: { extension: "theater", palette: "jellyfin-library", args: { lib: id.slice(4) }, title: v?.Name ?? "Library", placeholder: `Search ${v?.Name ?? "the library"}` } };
+    return { push: { extension: "theater", palette: "jellyfin-library", args: { lib: id.slice(4) }, title: v?.Name ?? "Library" } };
   }
   if (id.startsWith("session:")) {
     const sid = id.slice(8);

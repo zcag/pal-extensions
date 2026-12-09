@@ -19,7 +19,7 @@ you fill in light up.
 | Theater | `theater` | live, 30 s | opens the service's web UI |
 | Jellyfin | `theater-jellyfin` | live, 60 s | plays or resumes the item on a device; a series lists its episodes |
 | Browse Jellyfin | `theater-jellyfin-browse` | list | lists the library |
-| Library | `theater-jellyfin-library` | input, pushed from Browse | as Jellyfin |
+| Library | `theater-jellyfin-library` | view, pushed from Browse | a wall of posters a page at a time; Enter opens a series' Episodes or plays a film on a device, typing filters the library |
 | Episodes | `theater-jellyfin-series` | pushed from a series | a page: the backdrop, the seasons as tabs, episode cards; Enter plays or resumes on a device, `w` marks watched |
 | Search Jellyfin | `theater-jellyfin-search` | input | as Jellyfin |
 | Now Playing on Jellyfin | `theater-jellyfin-playing` | live, 30 s | opens the item; `cmd+m` moves it to another device |

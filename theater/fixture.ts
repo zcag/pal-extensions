@@ -74,6 +74,13 @@ M.JF_EPISODES.ser1 = [
 const sub = (Index: number, DisplayTitle: string) => ({ Type: "Subtitle", Index, DisplayTitle });
 Object.assign(M.JF_ITEMS.barry, { MediaStreams: [{ Type: "Audio", Index: 1, DisplayTitle: "English - Dolby Digital+ - 5.1 - Default", IsDefault: true }, { Type: "Audio", Index: 2, DisplayTitle: "Dutch - AAC - Stereo" }, sub(3, "English - SUBRIP"), sub(4, "SDH - English - Hearing Impaired - SUBRIP"), sub(5, "Dutch - SUBRIP"), sub(6, "German - SUBRIP"), sub(7, "French - SUBRIP"), sub(8, "Turkish - SUBRIP")] });
 M.JF_SEGMENTS.bbb2 = [{ Type: "Intro", StartTicks: 0, EndTicks: 900_000_000 }, { Type: "Outro", StartTicks: 16_000_000_000, EndTicks: 17_791_630_000 }];
+// The Movies library: the two films above and three more, one watched, one half way.
+const film = (key: string, Id: string, Name: string, ProductionYear: number, minutes: number, poster: string, UserData: Record<string, unknown>) => {
+  M.JF_ITEMS[key] = { Id, Name, Type: "Movie", ProductionYear, RunTimeTicks: minutes * 600_000_000, ImageTags: { Primary: "p" }, UserData };
+  M.jfPosters[Id] = art(poster);
+  return key;
+};
+M.JF_IN_LIB.lib1 = ["snatch", "totoro", film("ed", "eee5", "Elephants Dream", 2006, 11, "elephants-poster", { Played: true }), film("sf", "fff6", "Sprite Fright", 2021, 29, "sprite-poster", { PlaybackPositionTicks: 5_400_000_000 }), film("ch", "ggg7", "Charge", 2022, 4, "charge-poster", {})];
 /** Every picture address with a token swapped for its poster (before `settle`, which would inline the mock's few bytes). */
 const withPosters = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/https?:\/\/[^\s"')\]]+/g, (url) => {
   const key = Object.keys(drawn).find((k) => url.includes(k));
@@ -95,9 +102,9 @@ try {
     palettes: {
       theater: await pal("theater"),
       jellyfin: await pal("jellyfin"),
+      "jellyfin-library": { title: "Movies", icon, view: "view", tree: await host.request("view", { extension: "theater", palette: "jellyfin-library", args: { lib: "lib1" } }) },
       "jellyfin-series": { title: "Tears of Steel", icon, view: "view", tree: await host.request("view", { extension: "theater", palette: "jellyfin-series", args: { series: "ser1" } }) },
       "seerr-requests": await pal("seerr-requests"),
-      sonarr: await pal("sonarr"),
       downloads: await pal("downloads"),
       "prowlarr-search": await search("prowlarr-search", ["ubuntu"]),
     },
@@ -106,8 +113,8 @@ try {
       "1-theater": { palette: "theater", keys: ["down*3", "wait:300"], caption: "Every service of the home media stack on one list: its version, what it is doing, and what needs a hand" },
       "2-jellyfin": { palette: "jellyfin", keys: ["down", "wait:300"], raw: true, caption: "Jellyfin: what you are halfway through, the next episode and what just arrived; Enter resumes it on the TV or in the browser" },
       "3-episodes": { palette: "jellyfin-series", keys: ["wait:400"], raw: true, caption: "A series as a page: the seasons as tabs with what is left of each, the episodes with their stills and how far in; it opens on the one that is next" },
-      "4-requests": { palette: "seerr-requests", caption: "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row" },
-      "5-sonarr": { palette: "sonarr", keys: ["down*7", "wait:300"], caption: "Sonarr: its commands, its health, an import stuck in the queue with the reason, and what airs this week" },
+      "4-library": { palette: "jellyfin-library", keys: ["wait:400"], raw: true, caption: "A library as a wall of posters, each saying what is left of it; the arrows walk it, typing filters the whole library" },
+      "5-requests": { palette: "seerr-requests", caption: "Requests: the pending ones first with who asked, 4K and where each one stands; approve or decline from the row" },
       "6-downloads": { palette: "downloads", keys: ["down*2", "wait:300"], caption: "SABnzbd and qBittorrent in one list: speed, time left and size; pause everything or set a limit" },
     },
   };

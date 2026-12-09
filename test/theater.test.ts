@@ -175,10 +175,18 @@ describe("theater", () => {
       // Browse: the libraries, one library's titles, a series' next episode then its seasons; Enter on an episode plays it.
       const libs = await list("jellyfin-browse");
       expect(libs.map((r) => [r.id, r.name, r.subtitle])).toEqual([["lib:lib1", "Movies", "Movies"], ["lib:lib2", "Shows", "Shows"]]);
-      expect(await pick("jellyfin-browse", "lib:lib2")).toEqual({ push: { extension: "theater", palette: "jellyfin-library", args: { lib: "lib2" }, title: "Shows", placeholder: "Search Shows" } });
-      expect(ids(await list("jellyfin-library", "", { args: { lib: "lib1" } }))).toEqual(["item:aaa1", "item:ddd4"]);
-      expect(ids(await list("jellyfin-library", "toto", { args: { lib: "lib1" } }))).toEqual(["item:ddd4"]);
+      expect(await pick("jellyfin-browse", "lib:lib2")).toEqual({ push: { extension: "theater", palette: "jellyfin-library", args: { lib: "lib2" }, title: "Shows" } });
+      // A library is a wall of posters, the cursor ringed; typing opens the filter, Enter applies it to the whole library, Enter on a film plays it on a device.
+      const lib = { args: { lib: "lib1" } };
+      const posters = (v: View) => nodes(v.tree, "stack").filter((n: any) => n.key?.startsWith("t-")).map((n: any) => [n.key, !!n.selected]);
+      const wall = await host.request<View>("view", { extension: "theater", palette: "jellyfin-library", ...lib });
+      expect(checkView(wall, "test")).toBe(wall);
+      expect(posters(wall)).toEqual([["t-aaa1", true], ["t-ddd4", false]]);
+      expect(viewOf(await pick("jellyfin-library", "lib1", "key:t", lib)).input).toMatchObject({ value: "t" });
+      expect(posters(viewOf(await pick("jellyfin-library", "lib1", "submit", { ...lib, values: { input: "toto" } })))).toEqual([["t-ddd4", true]]);
       expect(calls("GET", "/jellyfin/Items").at(-1)!.path).toContain("parentId=lib1");
+      expect((await pick("jellyfin-library", "lib1", "open", lib))!.push).toMatchObject({ palette: "jellyfin-play", args: { item: "ddd4" } });
+      expect(posters(viewOf(await pick("jellyfin-library", "lib1", "clear", lib)))).toEqual([["t-aaa1", true], ["t-ddd4", false]]);
       // A series is a page: the season of the next episode open with it large on top; Enter opens the device picker, the arrows ring an episode, w marks it watched.
       const series = { args: { series: "ser1" } };
       const page = await host.request<View>("view", { extension: "theater", palette: "jellyfin-series", ...series });
