@@ -7,6 +7,7 @@
 // paused first), checks it started (a client that ignored the position is
 // sought to it; one that ignored the play is shown the item's page
 // instead), then stops the session it moved from.
+import { networkInterfaces } from "node:os";
 import { ago, effects, extensions, hint, settings, tinted, toast, truncate, type Ctx, type Effect, type Item } from "@zcag/pal";
 import { EXTENSION, GLYPH, log, runtime } from "./http.ts";
 import { guard } from "./rows.ts";
@@ -43,6 +44,21 @@ export async function targets(): Promise<Target[]> {
 }
 /** Whether the session is the Apple TV app's (its playback is the Apple TV extension's too). */
 export const onAppleTv = (s: jf.JfSession) => isTv(s);
+
+/** The browsers Jellyfin web's device name stands for, as the system's players name them. */
+const BROWSER_APPS: Record<string, string[]> = {
+  chrome: ["com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser", "company.thebrowser.Browser"],
+  safari: ["com.apple.Safari"], firefox: ["org.mozilla.firefox"], edge: ["com.microsoft.edgemac"],
+};
+const ALL_BROWSERS = [...new Set(Object.values(BROWSER_APPS).flat())];
+const localAddresses = () => new Set(Object.values(networkInterfaces()).flat().map((a) => a?.address).filter(Boolean));
+/** The system players a Jellyfin web session on this machine also shows as (its tab's media session): its browser's, or every browser's when the name is unknown. Elsewhere none. */
+export function samePlayers(s: jf.JfSession): string[] {
+  const ip = s.RemoteEndPoint?.replace(/^::ffff:/, "");
+  if (!isWeb(s) || !ip || !localAddresses().has(ip)) return [];
+  const name = (s.DeviceName ?? "").toLowerCase();
+  return Object.entries(BROWSER_APPS).find(([k]) => name.startsWith(k))?.[1] ?? ALL_BROWSERS;
+}
 
 /** The picker: every place but the one moved from. */
 export async function targetRows(ctx?: Ctx): Promise<Item[]> {

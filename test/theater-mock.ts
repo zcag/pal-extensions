@@ -23,7 +23,7 @@ export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; 
 };
 export const JF_LIBS = [{ Id: "lib1", Name: "Movies", Type: "CollectionFolder", CollectionType: "movies" }, { Id: "lib2", Name: "Shows", Type: "CollectionFolder", CollectionType: "tvshows" }];
 const JF_IN_LIB: Record<string, string[]> = { lib1: ["snatch", "totoro"], lib2: ["lasso"] };
-type JfSession = { Id: string; UserName: string; DeviceName: string; Client: string; LastActivityDate: string; SupportsRemoteControl: boolean; NowPlayingItem?: (typeof JF_ITEMS)[string]; PlayState: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
+type JfSession = { Id: string; UserName: string; DeviceName: string; Client: string; RemoteEndPoint?: string; LastActivityDate: string; SupportsRemoteControl: boolean; NowPlayingItem?: (typeof JF_ITEMS)[string]; PlayState: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
 /** The sessions as they start; `JF_SESSIONS` is what the mock answers and what a play, pause or stop changes (`resetSessions` puts it back). */
 const jfSessions = (): JfSession[] => [
   { Id: "s1", UserName: "cagdas", DeviceName: "Living room TV", Client: "Jellyfin Tizen", LastActivityDate: "2026-09-16T10:29:00Z", SupportsRemoteControl: true, NowPlayingItem: JF_ITEMS.barry!, PlayState: { PositionTicks: 8895815000, IsPaused: false, PlayMethod: "DirectPlay" } },

@@ -574,6 +574,18 @@ describe("theater", () => {
       expect(calls("POST", "/jellyfin/Sessions/s1/Playing/NextTrack")).toHaveLength(before + 1);
       await host.request("controls/run", { extension: "theater", control: "player", op: "seek", args: [60] });
       expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=600000000");
+      // Jellyfin web in a tab on this machine is the browser's own media session too (media drops that row); the Apple TV app's is the Apple TV extension's; one elsewhere is neither.
+      try {
+        Object.assign(JF_SESSIONS[0]!, { Client: "Jellyfin Web", DeviceName: "Chrome", RemoteEndPoint: "127.0.0.1" });
+        await host.render("theater", "playing", { reason: "cli" });
+        expect((host.published.get("theater\0player") as { same?: string[] }).same).toEqual(["com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser", "company.thebrowser.Browser"]);
+        Object.assign(JF_SESSIONS[0]!, { RemoteEndPoint: "203.0.113.9" });
+        await host.render("theater", "playing", { reason: "cli" });
+        expect((host.published.get("theater\0player") as { same?: string[] }).same).toBeUndefined();
+        Object.assign(JF_SESSIONS[0]!, { Client: "Neptune", DeviceName: "Apple TV" });
+        await host.render("theater", "playing", { reason: "cli" });
+        expect((host.published.get("theater\0player") as { same?: string[] }).same).toEqual(["ext:appletv"]);
+      } finally { resetSessions(); await host.render("theater", "playing", { reason: "cli" }); }
     });
 
     test("requests: the pending count as the badge, a approves and d declines the focused one", async () => {

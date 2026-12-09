@@ -14,7 +14,7 @@ export type JfItem = {
   CollectionType?: string; ImageTags?: { Primary?: string; Thumb?: string }; ParentThumbItemId?: string; AlbumId?: string; PremiereDate?: string; DateCreated?: string; Status?: string; ChildCount?: number;
   UserData?: { Played?: boolean; PlaybackPositionTicks?: number; PlayCount?: number; IsFavorite?: boolean; UnplayedItemCount?: number; LastPlayedDate?: string };
 };
-export type JfSession = { Id: string; UserName?: string; DeviceName?: string; Client?: string; LastActivityDate?: string; SupportsRemoteControl?: boolean; SupportsMediaControl?: boolean; NowPlayingItem?: JfItem; PlayState?: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
+export type JfSession = { Id: string; UserName?: string; DeviceName?: string; Client?: string; RemoteEndPoint?: string; LastActivityDate?: string; SupportsRemoteControl?: boolean; SupportsMediaControl?: boolean; NowPlayingItem?: JfItem; PlayState?: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
 type JfUser = { Id: string; Name: string; Policy?: { IsAdministrator?: boolean } };
 
 const FIELDS = "Overview,Genres,DateCreated,ProductionYear";

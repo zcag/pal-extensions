@@ -160,7 +160,7 @@ async function publishPlaying(list: jellyfin.JfSession[]) {
   const s = list.find((x) => !x.PlayState?.IsPaused) ?? list[0], it = s?.NowPlayingItem;
   const base: PlayerState | null = s && it ? {
     device: s.DeviceName ?? s.Client, app: "Jellyfin", state: s.PlayState?.IsPaused ? "paused" : "playing", title: jellyfin.nameOf(it), artist: s.UserName,
-    ...(it.RunTimeTicks && { duration: it.RunTimeTicks / 1e7 }), palette: "jellyfin-playing", item: "playing", ...(cast.onAppleTv(s) && { same: ["ext:appletv"] }),
+    ...(it.RunTimeTicks && { duration: it.RunTimeTicks / 1e7 }), palette: "jellyfin-playing", item: "playing", ...(cast.onAppleTv(s) ? { same: ["ext:appletv"] } : cast.samePlayers(s).length ? { same: cast.samePlayers(s) } : {}),
   } : null;
   const sig = JSON.stringify([s?.Id, base]);
   session = s?.Id;
