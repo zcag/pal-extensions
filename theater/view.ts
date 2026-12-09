@@ -1,16 +1,15 @@
-// The four bar popovers as one render tree shape (`View` in
-// `@zcag/pal`), pure: rows with a glyph or a poster, a title, a line
-// under it, a tag and a figure on the right, a thin progress bar where
-// the row is something that moves; a cursor (`selected`) the arrows move
-// and a click sets; the keys as keycap hints. Which keys exist depends
-// on the item (`kind`): downloads pause everything on space, requests
-// approve on `a` and decline on `d`, sessions pause on space and move
-// to another device on `m`, queue items leave on backspace. What matters most leads as the headline: the
-// total speed over the downloads, the first session's title over what
-// plays (that row drawn as the lead, its poster larger).
+// Three bar popovers as one render tree shape (`View` in `@zcag/pal`),
+// pure: rows with a glyph or a poster, a title, a line under it, a tag
+// and a figure on the right, a thin progress bar where the row is
+// something that moves; a cursor (`selected`) the arrows move and a click
+// sets; the keys as keycap hints. Which keys exist depends on the item
+// (`kind`): downloads pause everything on space, requests approve on `a`
+// and decline on `d`, queue items leave on backspace. What matters most
+// leads as the headline: the total speed over the downloads. What plays
+// has a popover of its own (watch.ts).
 import { POPOVER_W, column, keyHint, row, text, type Action, type TagColor, type View, type ViewNode } from "@zcag/pal";
 
-export type PopKind = "downloads" | "playing" | "requests" | "queue";
+export type PopKind = "downloads" | "requests" | "queue";
 export type PopRow = {
   id: string;
   title: string;
@@ -24,7 +23,7 @@ export type PopRow = {
   right?: string;
   progress?: number;
   progressColor?: TagColor;
-  /** Downloads: the row is paused (space resumes); requests: nothing; playing: the session is paused. */
+  /** Downloads: the row is paused (space resumes). */
   paused?: boolean;
 };
 export type PopState = {
@@ -34,8 +33,6 @@ export type PopState = {
   headline?: string;
   /** One line above the rows (under the headline): the counts, the limits. */
   summary?: string;
-  /** The first row is the lead: its title is the headline, its picture larger (what plays). */
-  lead?: boolean;
   rows: PopRow[];
   focus: number;
   /** Downloads: every client is paused, so space resumes. */
@@ -50,14 +47,14 @@ const ROW_W = INNER_W - 2 * 4 * ROW_PAD;
 const GLYPH_W = 28, RIGHT_W = 64, GAP = 8;
 const TEXT_W = ROW_W - GLYPH_W - RIGHT_W - 2 * GAP;
 
-/** A row; `markable` where the popover has actions that run over several (`mark`: downloads, requests, the queue; not what plays, paused one device at a time). */
-function rowNode(r: PopRow, focused: boolean, markable: boolean, isLead = false): ViewNode {
-  const side = isLead ? 40 : 24;
+/** A row, markable: its actions run over several (downloads, requests, the queue). */
+function rowNode(r: PopRow, focused: boolean): ViewNode {
+  const side = 24;
   const lead: ViewNode = r.image
     ? { type: "image", key: "g", src: r.image, width: side, height: side, mask: "rounded" }
-    : text(r.glyph ?? "\u{f0997}", { key: "g", style: "glyph", size: isLead ? "xl" : "md", color: r.glyphColor ?? "muted", width: GLYPH_W + (isLead ? 16 : 0) });
-  const w = TEXT_W - (isLead ? 16 : 0);
-  const body: ViewNode[] = [isLead ? text(r.title, { key: "t", style: "headline", width: w }) : text(r.title, { key: "t", size: "md", weight: "semibold", width: w })];
+    : text(r.glyph ?? "\u{f0997}", { key: "g", style: "glyph", size: "md", color: r.glyphColor ?? "muted", width: GLYPH_W });
+  const w = TEXT_W;
+  const body: ViewNode[] = [text(r.title, { key: "t", size: "md", weight: "semibold", width: w })];
   if (r.subtitle) body.push(text(r.subtitle, { key: "s", size: "xs", color: "muted", width: w }));
   if (r.progress !== undefined) body.push({ type: "progress", key: "p", value: Math.max(0, Math.min(1, r.progress)), width: w, color: r.progressColor });
   const right: ViewNode[] = [];
@@ -65,7 +62,7 @@ function rowNode(r: PopRow, focused: boolean, markable: boolean, isLead = false)
   if (r.right) right.push(text(r.right, { key: "r", style: "number", size: "xs", color: "muted" }));
   return row(
     [{ type: "stack", key: "lead", direction: "column", align: "center", children: [lead] }, column(body, { key: "body", gap: 1 }), column(right, { key: "right", gap: 1, align: "end" })],
-    { key: r.id, ...(markable && { mark: r.id }), padding: ROW_PAD, gap: 2, minHeight: isLead ? 56 : 44, radius: true, surface: focused ? "elevated" : undefined, selected: focused || undefined, action: `focus:${r.id}`, transition: { enter: "fade", exit: "fade" } },
+    { key: r.id, mark: r.id, padding: ROW_PAD, gap: 2, minHeight: 44, radius: true, surface: focused ? "elevated" : undefined, selected: focused || undefined, action: `focus:${r.id}`, transition: { enter: "fade", exit: "fade" } },
   );
 }
 
@@ -74,7 +71,6 @@ function hints(st: PopState): ViewNode {
   const kids: ViewNode[] = [...keyHint("enter", "open")];
   switch (st.kind) {
     case "downloads": kids.push(...keyHint("space", st.allPaused ? "resume all" : "pause all")); if (cur) kids.push(...keyHint("backspace", "delete")); break;
-    case "playing": if (cur) kids.push(...keyHint("space", cur.paused ? "resume" : "pause"), ...keyHint("m", "move")); break;
     case "requests": if (cur) kids.push(...keyHint("a", "approve"), ...keyHint("d", "decline")); break;
     case "queue": if (cur) kids.push(...keyHint("backspace", "remove")); break;
   }
@@ -91,7 +87,6 @@ export function actions(st: PopState): Action[] {
       // Over marked rows: Pause or Resume them all as the cursor's row reads, Delete them all; the question names none.
       if (cur) own.push({ id: "toggle", title: cur.paused ? "Resume the item" : "Pause the item", shortcut: "cmd+enter", multi: true }, { id: "delete", title: "Delete the item", shortcut: "backspace", style: "destructive", multi: true, confirm: "Delete, with the files, from the download client?" });
       break;
-    case "playing": if (cur) own.push({ id: "playpause", title: cur.paused ? "Resume" : "Pause", shortcut: "space" }, { id: "move", title: "Move to another device", shortcut: "m" }); break;
     case "requests": if (cur) own.push({ id: "approve", title: "Approve", shortcut: "a", multi: true }, { id: "decline", title: "Decline", shortcut: "d", style: "destructive", multi: true, confirm: "Decline? The requester sees it declined." }); break;
     case "queue": if (cur) own.push({ id: "remove", title: "Remove from the queue", shortcut: "backspace", style: "destructive", multi: true, confirm: "Remove from the queue and the download client? Nothing is blocklisted." }); break;
   }
@@ -121,7 +116,7 @@ export function render(st: PopState): View {
     const kids: ViewNode[] = [];
     if (st.headline) kids.push(text(st.headline, { key: "headline", style: "headline" }));
     if (st.summary) kids.push(text(st.summary, { key: "summary", size: "xs", color: "muted" }));
-    kids.push(column(st.rows.map((r, i) => rowNode(r, i === st.focus, st.kind !== "playing", !!st.lead && i === 0)), { key: "rows", gap: 0 }), hints(st));
+    kids.push(column(st.rows.map((r, i) => rowNode(r, i === st.focus)), { key: "rows", gap: 0 }), hints(st));
     tree = column(kids, { key: "compact", padding: OUTER, gap: 2 });
   }
   return { tree, actions: actions(st), title: st.title, id: st.kind, keys: "actions" };

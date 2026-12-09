@@ -11,6 +11,7 @@ import { EXTENSION, GLYPH, HEALTH_MS, SERVICES, cached, conf, configured, forget
 import { SEARCH_WAIT_MS, debounced, guard, pickHint, setupRow } from "./rows.ts";
 import * as cast from "./cast.ts";
 import * as jellyfin from "./jellyfin.ts";
+import * as watch from "./watch.ts";
 import * as seerr from "./seerr.ts";
 import * as arr from "./arr.ts";
 import * as downloads from "./downloads.ts";
@@ -148,16 +149,6 @@ async function downloadsAction(action: string, ctx?: BarCtx): Promise<Effect | v
   }
 }
 
-async function playingPop(list: jellyfin.JfSession[]): Promise<PopState> {
-  const rows: PopRow[] = await Promise.all(list.map(async (s) => {
-    const it = s.NowPlayingItem!;
-    const pos = it.RunTimeTicks && s.PlayState?.PositionTicks ? s.PlayState.PositionTicks / it.RunTimeTicks : 0;
-    const img = jellyfin.poster(it, 48);
-    return { id: s.Id, title: jellyfin.nameOf(it), subtitle: [s.UserName, s.DeviceName].filter(Boolean).join(" on "), glyph: GLYPH.play, glyphColor: "accent", image: img ? await imageData(img) : undefined, tag: s.PlayState?.IsPaused ? { text: "paused", color: "amber" as const } : { text: "playing", color: "green" as const }, right: pct(pos), progress: pos, progressColor: s.PlayState?.IsPaused ? "grey" as const : "green" as const, paused: !!s.PlayState?.IsPaused };
-  }));
-  return { kind: "playing", title: rows.length ? `${rows.length} watching` : "Now Playing", lead: true, rows, focus: cursorOf("playing", rows), empty: { title: "Nothing playing", sub: "No Jellyfin session is playing anything" } };
-}
-
 // ---- the player control (docs/design/controls.md): one session for media's Now Playing ----
 
 /** The session published: the first playing one, else the first paused one. */
@@ -169,7 +160,7 @@ async function publishPlaying(list: jellyfin.JfSession[]) {
   const s = list.find((x) => !x.PlayState?.IsPaused) ?? list[0], it = s?.NowPlayingItem;
   const base: PlayerState | null = s && it ? {
     device: s.DeviceName ?? s.Client, app: "Jellyfin", state: s.PlayState?.IsPaused ? "paused" : "playing", title: jellyfin.nameOf(it), artist: s.UserName,
-    ...(it.RunTimeTicks && { duration: it.RunTimeTicks / 1e7 }), palette: "jellyfin-playing", item: "playing",
+    ...(it.RunTimeTicks && { duration: it.RunTimeTicks / 1e7 }), palette: "jellyfin-playing", item: "playing", ...(cast.onAppleTv(s) && { same: ["ext:appletv"] }),
   } : null;
   const sig = JSON.stringify([s?.Id, base]);
   session = s?.Id;
@@ -189,31 +180,9 @@ async function onSession(f: (id: string) => Promise<unknown>) {
 }
 
 async function renderPlaying(ctx: BarCtx): Promise<BarItem> {
-  if (!configured("jellyfin")) return { hidden: true };
-  const list = await jellyfin.playing(ctx.reason !== "every");
-  await publishPlaying(list);
-  const states = { watching: list.length };
-  const menu = { view: renderPop(await playingPop(list)) };
-  if (!list.length) return { hidden: true, states, empty: { icon: GLYPH.play, tooltip: "Nothing playing on Jellyfin", menu } };
-  const names = [...new Set(list.map((s) => s.UserName ?? "someone"))];
-  const first = list[0]!;
-  return { icon: GLYPH.play, title: list.length === 1 ? names[0] : String(list.length), tooltip: list.length === 1 ? `${names[0]} · ${first.NowPlayingItem!.Name} on ${first.DeviceName ?? first.Client ?? "a device"}` : `${names.join(" and ")} are watching`, states, menu };
-}
-
-async function playingAction(action: string): Promise<Effect | void> {
-  const list = await jellyfin.playing();
-  const rows = (await playingPop(list)).rows;
-  const cur = rows[cursorOf("playing", rows)];
-  const draw = async (fresh = false): Promise<Effect> => ({ view: renderPop(await playingPop(await jellyfin.playing(fresh))) });
-  if (action.startsWith("focus:")) { focus.playing = action.slice(6); return draw(); }
-  switch (action) {
-    case "down": move("playing", rows, 1); return draw();
-    case "up": move("playing", rows, -1); return draw();
-    case "open-pal": return { push: { extension: EXTENSION, palette: "jellyfin-playing" } };
-    case "playpause": { if (!cur) return { keep: true }; const r = await jellyfin.pick(`session:${cur.id}`, "playpause"); return r?.toast?.style === "failure" ? r : draw(true); }
-    case "open": return cur ? jellyfin.pick(`session:${cur.id}`, "open") : { open: jellyfin.jfHome() };
-    case "move": return cur ? jellyfin.pick(`session:${cur.id}`, "move") : { keep: true };
-  }
+  const fresh = ctx.reason !== "every";
+  if (configured("jellyfin")) await publishPlaying(await jellyfin.playing(fresh)).catch(() => {});
+  return watch.render(fresh);
 }
 
 async function requestsPop(list: seerr.SeerrRequest[]): Promise<PopState> {
@@ -352,7 +321,7 @@ export default {
   },
   bar: {
     downloads: { render: renderDownloads, onAction: downloadsAction },
-    playing: { render: renderPlaying, onAction: playingAction },
+    playing: { render: renderPlaying, onAction: (action, ctx) => watch.action(action, ctx?.values) },
     requests: { render: renderRequests, onAction: requestsAction },
     queue: { render: renderQueue, onAction: queueAction },
   },

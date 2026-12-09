@@ -1240,7 +1240,7 @@
     },
     "playing": {
       "title": "Now Playing",
-      "description": "Who is watching what on Jellyfin: the count on the strip, the sessions with progress in the popover; hidden while nothing plays.",
+      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote (back and forward 30 s, play or pause, stop, a click on the bar seeks), the devices in one row (a click moves what plays there, the browser and the Apple TV app opened first), and Continue Watching and Next Up to play from. With nothing playing it hides, keeping its glyph for a strip that wants it.",
       "refresh": {
         "every": 30,
         "on": [
@@ -1251,19 +1251,22 @@
       },
       "mocks": {
         "one": {
-          "title": "One stream",
+          "title": "Playing",
           "item": {
             "icon": "󰐊",
-            "title": "cagdas",
-            "tooltip": "cagdas · Barry S1E4 on the living room TV"
+            "title": "Harbour Lights S1E4 · The Lighthouse Keeper",
+            "progress": 0.5,
+            "tooltip": "Harbour Lights S1E4 · The Lighthouse Keeper on Apple TV"
           }
         },
-        "two": {
-          "title": "Two streams",
+        "paused": {
+          "title": "Paused",
           "item": {
-            "icon": "󰐊",
-            "title": "2",
-            "tooltip": "cagdas and a guest are watching"
+            "icon": "󰏤",
+            "title": "The Salt Road",
+            "color": "muted",
+            "progress": 0.07,
+            "tooltip": "The Salt Road on Browser, paused"
           }
         },
         "idle": {
@@ -1271,8 +1274,8 @@
           "item": {
             "hidden": true,
             "empty": {
-              "icon": "󰐊",
-              "tooltip": "Nothing playing on Jellyfin"
+              "icon": "󰿎",
+              "tooltip": "Nothing playing; 3 to continue"
             }
           }
         }
@@ -1280,19 +1283,39 @@
       "keys": [
         {
           "keys": "enter",
-          "title": "Open the item in Jellyfin"
+          "title": "Play the Continue row under the cursor on the device in use (resumed)"
         },
         {
           "keys": "space",
-          "title": "Pause or resume the focused session"
+          "title": "Pause or resume"
         },
         {
-          "keys": "p",
-          "title": "Open Now Playing in pal"
+          "keys": "left, right",
+          "title": "Back or forward 30 s"
+        },
+        {
+          "keys": "x",
+          "title": "Stop"
+        },
+        {
+          "keys": "1-9",
+          "title": "Move what plays to that device, or with nothing playing play there next"
         },
         {
           "keys": "up, down",
-          "title": "Move between the sessions"
+          "title": "Move between the titles to continue"
+        },
+        {
+          "keys": "b",
+          "title": "Browse Jellyfin"
+        },
+        {
+          "keys": "/",
+          "title": "Search Jellyfin"
+        },
+        {
+          "keys": "p",
+          "title": "Open Jellyfin in pal"
         }
       ]
     },
@@ -1503,7 +1526,8 @@
       "Jellyseerr requests to approve or decline, and new requests from a title search",
       "Radarr, Sonarr and Lidarr: queue, calendar, wanted and history; add a title with the default profile",
       "SABnzbd and qBittorrent as one downloads queue: pause, resume, delete, limit the speed",
-      "Bar items for download speed, who is watching, pending requests and the arr queue, hidden when idle"
+      "Now Playing on the bar: what plays, and a remote that pauses, skips, seeks, moves it to another device in one click and starts what you were halfway through",
+      "Bar items for download speed, pending requests and the arr queue, hidden when idle"
     ],
     "permissions": [
       "network",
@@ -1540,28 +1564,23 @@
       },
       {
         "file": "bar-menubar.png",
-        "caption": "On the menu bar: the combined download speed and how many items are active",
-        "kind": "bar"
-      },
-      {
-        "file": "bar-menubar-paused.png",
-        "caption": "Everything paused: the item turns amber and says how many wait in the queue",
+        "caption": "On the menu bar: what plays, the position as a fill",
         "kind": "bar"
       },
       {
         "file": "bar-popover.png",
-        "caption": "A click opens the queue: every item with its progress bar, space pauses everything",
+        "caption": "A click opens the remote: pause, skip 30 s, seek, move it to another device in one click, or start what you were halfway through",
         "kind": "bar",
         "box": [
-          386,
+          288,
           64,
           840,
-          832
+          960
         ]
       },
       {
         "file": "bar-sketchybar.png",
-        "caption": "On sketchybar: the speed and the count",
+        "caption": "On sketchybar: what plays, muted while paused",
         "kind": "bar"
       }
     ]

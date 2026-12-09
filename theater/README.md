@@ -9,9 +9,10 @@ queued, a search, the requests, the wanted items) with the actions the
 service's own UI would offer (play, approve, add, pause, grab, star);
 Jellyfin's titles play or resume on any device, the browser and the
 Apple TV app included, and what plays moves between devices;
-four bar items say what is downloading, who is watching, what waits for
-an approval and what the arrs are fetching, each hidden while it has
-nothing to say. Only the services you fill in light up.
+the Now Playing bar item is Jellyfin from the bar (below); three more
+say what is downloading, what waits for an approval and what the arrs
+are fetching, each hidden while it has nothing to say. Only the services
+you fill in light up.
 
 | palette | id | kind | what `Enter` does |
 | --- | --- | --- | --- |
@@ -129,12 +130,24 @@ a refused key.
 - **SABnzbd and qBittorrent are one Downloads palette and one bar item**:
   the question is "what is coming in", not which client has it. The
   history stays per client because failure reasons are.
-- **The bar popovers are one render** (`view.ts`): rows with a glyph or
-  a poster, a tag, a figure and a progress bar, a cursor the arrows move,
-  the keys per item (space, a, d, backspace, p). Every destructive key
-  asks first. What matters most leads as the headline: the total speed
-  over the downloads, the first session's title (its poster larger) over
-  what plays.
+- **Now Playing is the remote** (`watch.ts`). The strip says what plays
+  (muted while paused, the position as a fill). The popover leads with it
+  (poster, device, a bar a click seeks on), then the transport (`left`
+  and `right` 30 s, `space`, `x` stops), the devices in one row (`1` to
+  `9`; the one in use lit, a click on another moves what plays there, or
+  with nothing playing picks where the next title plays), then Continue
+  Watching and Next Up, one row a series, where `Enter` or a click plays
+  the title on that device from where it was left; `b` and `/` open
+  Browse and Search. With nothing playing it hides, keeping its glyph and
+  the same popover for a strip that keeps it (Settings › Bar, Always). A
+  session in the Apple TV app (`jellyfin_tv_app`) is published as the
+  same playback as the Apple TV extension's (`same: ["ext:appletv"]`),
+  whose item steps aside while this one shows it.
+- **The other bar popovers are one render** (`view.ts`): rows with a
+  glyph or a poster, a tag, a figure and a progress bar, a cursor the
+  arrows move, the keys per item (space, a, d, backspace, p). Every
+  destructive key asks first. The total speed leads the downloads as the
+  headline.
 - **Nothing is hardcoded**: no host, key or password in the code;
   `http://marko:8096` and the like appear only as placeholders in the
   settings.

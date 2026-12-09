@@ -59,6 +59,7 @@ const POSTERS: Record<string, string> = {
   "/glass-harvest.jpg": "Glass Harvest", "/glass-harvest-origins.jpg": "Glass Harvest: Origins", "/iron-meridian.jpg": "Iron Meridian", "/northern-line.jpg": "Northern Line",
 };
 const drawn = Object.fromEntries(Object.entries(POSTERS).map(([k, t], i) => [k, poster(t, [...t].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) >>> 0 || i)]));
+for (const [k, v] of Object.entries(drawn)) { const id = /^\/Items\/(\w+)\/$/.exec(k)?.[1]; if (id) M.jfPosters[id] = v; }
 /** Every picture address with a token swapped for its poster (before `settle`, which would inline the mock's few bytes). */
 const withPosters = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/https?:\/\/[^\s"')\]]+/g, (url) => {
   const key = Object.keys(drawn).find((k) => url.includes(k));
@@ -76,9 +77,6 @@ try {
   const list = (p: string, q?: string, ctx?: Record<string, unknown>) => host.list("theater", p, q, ctx as never);
   const pal = async (name: string, extra: Record<string, unknown> = {}) => { const m = meta(name); return { title: m.title, icon, placeholder: m.placeholder, live: m.live || undefined, items: await list(name), ...extra }; };
   const search = async (name: string, queries: string[]) => { const m = meta(name); const byQuery: Record<string, unknown> = {}; for (const q of ["", ...queries]) byQuery[q] = await list(name, q); return { title: m.title, icon, input: true, placeholder: m.placeholder, byQuery }; };
-  const downloads = await host.render("theater", "downloads", { reason: "cli" });
-  // Both clients paused (space on the popover), drawn after the palettes below.
-  const pauseAll = async () => { M.state.sabPaused = M.state.qbitPaused = true; return host.render("theater", "downloads", { reason: "cli" }); };
   const fixture = {
     palettes: {
       theater: await pal("theater"),
@@ -99,24 +97,23 @@ try {
       "6-downloads": { palette: "downloads", keys: ["down*2", "wait:300"], caption: "SABnzbd and qBittorrent in one list: speed, time left and size; pause everything or set a limit" },
     },
   };
-  const paused = await pauseAll();
-  const hosts = { [M.BASE]: "https://media.home.example" };
+    const hosts = { [M.BASE]: "https://media.home.example" };
   writeFixture("theater", await settle(withPosters(fixture), { hosts }));
+  // The Apple TV's Jellyfin app (the setting) plays what the bar shows; the TV mock's Barry session moved to it.
+  Object.assign(M.JF_SESSIONS[0]!, { DeviceName: "Apple TV", Client: "Neptune" });
+  const playing = await host.render("theater", "playing", { reason: "cli" });
   const barFixture = {
-    key: "theater/downloads",
-    title: manifest.bar.downloads.title,
-    item: downloads,
-    // The manifest's `paused` rule (core applies rules; the gallery draws the item as rendered).
-    states: [{ id: "paused", item: { ...paused, color: manifest.bar.downloads.rules.find((r) => r.id === "paused")!.color } }],
+    key: "theater/playing",
+    title: manifest.bar.playing.title,
+    item: playing,
     shots: {
-      "menubar": { target: "menubar", caption: "On the menu bar: the combined download speed and how many items are active" },
-      "menubar-paused": { target: "menubar", state: "paused", caption: "Everything paused: the item turns amber and says how many wait in the queue" },
-      "popover": { target: "menubar", popover: true, caption: "A click opens the queue: every item with its progress bar, space pauses everything" },
-      "sketchybar": { target: "sketchybar", caption: "On sketchybar: the speed and the count" },
+      "menubar": { target: "menubar", caption: "On the menu bar: what plays, the position as a fill" },
+      "popover": { target: "menubar", popover: true, caption: "A click opens the remote: pause, skip 30 s, seek, move it to another device in one click, or start what you were halfway through" },
+      "sketchybar": { target: "sketchybar", caption: "On sketchybar: what plays, muted while paused" },
     },
   };
   writeFixture("bar-theater", await settle(withPosters(barFixture), { hosts }));
-  console.log(`${fixture.palettes.theater.items.length} service rows, ${fixture.palettes.downloads.items.length} download rows, bar title ${downloads.title}`);
+  console.log(`${fixture.palettes.theater.items.length} service rows, ${fixture.palettes.downloads.items.length} download rows, bar title ${playing.title}`);
 } finally {
   await host.close();
   M.server.stop(true);

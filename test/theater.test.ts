@@ -539,18 +539,31 @@ describe("theater", () => {
       expect(await host.barAction("theater", "downloads", "open-pal")).toEqual({ push: { extension: "theater", palette: "downloads" } });
     });
 
-    test("playing: who is watching, the popover with the poster and the position, space pauses the focused session", async () => {
-      const item = await host.render("theater", "playing", { reason: "cli" });
-      expect(item).toMatchObject({ title: "cagdas", tooltip: "cagdas · Chapter Four: Commit ... to YOU on Living room TV", states: { watching: 1 } });
-      const v = viewOf(item);
-      expect(checkView(v, "test")).toBe(v);
-      // What plays leads: the first session's title is the headline.
-      expect(nodes(v.tree, "text").find((n: any) => n.value === "Barry S1E4 · Chapter Four: Commit ... to YOU")).toMatchObject({ style: "headline" });
-      expect(nodes(v.tree, "image")).toHaveLength(1);
-      // Pausing is one device at a time: no marks here.
-      expect(marksOf(v.tree)).toEqual([]);
-      expect(await host.barAction("theater", "playing", "playpause")).toMatchObject({ view: expect.any(Object) });
-      expect(calls("POST", "/jellyfin/Sessions/s1/Playing/PlayPause").length).toBeGreaterThanOrEqual(2);
+    test("playing: the strip says what plays; the popover is the remote (transport, seek, devices: a click moves it) and Continue to play from on the chosen device", async () => {
+      try {
+        const item = await host.render("theater", "playing", { reason: "cli" });
+        expect(item).toMatchObject({ icon: "\u{f040a}", title: "Barry S1E4 · Chapter Four: Commit ... to YOU", tooltip: "Barry S1E4 · Chapter Four: Commit ... to YOU on Living room TV", progress: 0.5, states: { watching: 1 }, refresh: 15 });
+        const v = viewOf(item);
+        expect(checkView(v, "test")).toBe(v);
+        expect(nodes(v.tree, "text").find((n: any) => n.value === "Chapter Four: Commit ... to YOU")).toMatchObject({ style: "title" });
+        // The devices, the one in use lit; Continue leaves out what plays, so its next episode is there.
+        expect(nodes(v.tree, "tile").filter((n: any) => n.action?.startsWith("device:")).map((n: any) => [n.text, n.fill])).toEqual([["1 Living room TV", "solid"], ["2 iPhone", "soft"], ["3 Browser", "outline"], ["4 Apple TV", "outline"]]);
+        expect(v.actions!.filter((a) => a.id.startsWith("play:")).map((a) => a.id)).toEqual(["play:aaa1", "play:bbb5", "play:vvv6"]);
+        expect(v.actions!.find((a) => a.id === "device:dev:iPhone")!.title).toBe("Move to iPhone");
+        await host.barAction("theater", "playing", "playpause");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/PlayPause").length).toBeGreaterThanOrEqual(1);
+        await host.barAction("theater", "playing", "fwd");
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=9195815000");
+        await host.barAction("theater", "playing", "seek", { reason: "open", values: { value: "0.25" } });
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing/Seek").at(-1)!.path).toContain("seekPositionTicks=4447907500");
+        // Enter plays the cursor's title on the device in use, resumed.
+        expect(await host.barAction("theater", "playing", "play")).toMatchObject({ hud: "Playing on Living room TV" });
+        expect(calls("POST", "/jellyfin/Sessions/s1/Playing").at(-1)!.path).toContain("itemIds=aaa1&startPositionTicks=4326000000");
+        // A click on another device moves what plays there and stops it here.
+        expect(await host.barAction("theater", "playing", "device:dev:iPhone")).toMatchObject({ hud: "Playing on iPhone" });
+        expect(calls("POST", "/jellyfin/Sessions/s2/Playing").at(-1)!.path).toContain("itemIds=aaa1");
+        expect(JF_SESSIONS.map((x) => [x.Id, x.NowPlayingItem?.Id])).toEqual([["s1", undefined], ["s2", "aaa1"]]);
+      } finally { resetSessions(); await list("jellyfin-playing", "", { refresh: true }); }
     });
 
     test("the player control: the playing session is published for media's Now Playing with its palette and bar item; its transport reaches that session", async () => {
