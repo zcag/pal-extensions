@@ -23,6 +23,8 @@ export const JF_ITEMS: Record<string, { Id: string; Name: string; Type: string; 
 };
 export const JF_LIBS = [{ Id: "lib1", Name: "Movies", Type: "CollectionFolder", CollectionType: "movies" }, { Id: "lib2", Name: "Shows", Type: "CollectionFolder", CollectionType: "tvshows" }];
 const JF_IN_LIB: Record<string, string[]> = { lib1: ["snatch", "totoro"], lib2: ["lasso"] };
+/** A series' episodes, in order, as keys of `JF_ITEMS`. */
+export const JF_EPISODES: Record<string, string[]> = { ser1: ["barry", "barry5"] };
 type JfSession = { Id: string; UserName: string; DeviceName: string; Client: string; RemoteEndPoint?: string; LastActivityDate: string; SupportsRemoteControl: boolean; NowPlayingItem?: (typeof JF_ITEMS)[string]; PlayState: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string } };
 /** The sessions as they start; `JF_SESSIONS` is what the mock answers and what a play, pause or stop changes (`resetSessions` puts it back). */
 const jfSessions = (): JfSession[] => [
@@ -115,7 +117,8 @@ export const server = Bun.serve({
         if (path === "/Items/Latest") return json([JF_ITEMS.lasso, JF_ITEMS.snatch]);
         if (path === "/UserViews") return json({ Items: JF_LIBS });
         if (path === "/Shows/NextUp") return json({ Items: q.get("seriesId") === "ser1" ? [JF_ITEMS.barry5] : q.get("seriesId") ? [] : [JF_ITEMS.barry5, JF_ITEMS.venture] });
-        if (/^\/Shows\/\w+\/Episodes$/.test(path)) return json({ Items: path === "/Shows/ser1/Episodes" ? [JF_ITEMS.barry, JF_ITEMS.barry5] : [] });
+        const eps = /^\/Shows\/(\w+)\/Episodes$/.exec(path);
+        if (eps) return json({ Items: (JF_EPISODES[eps[1]!] ?? []).map((k) => JF_ITEMS[k]!) });
         if (path === "/Items" && q.get("parentId")) { const t = (q.get("searchTerm") ?? "").toLowerCase(); const items = (JF_IN_LIB[q.get("parentId")!] ?? []).map((k) => JF_ITEMS[k]!).filter((i) => i.Name.toLowerCase().includes(t)); return json({ Items: items, TotalRecordCount: items.length }); }
         if (path === "/Items") { const t = (q.get("searchTerm") ?? "").toLowerCase(); return json({ Items: Object.values(JF_ITEMS).filter((i) => i.Name.toLowerCase().includes(t) || i.SeriesName?.toLowerCase().includes(t)) }); }
         const one = /^\/Items\/(\w+)$/.exec(path);

@@ -477,29 +477,33 @@
     },
     "jellyfin-series": {
       "title": "Episodes",
-      "description": "One series (opened from a series row): what is next, then every episode under its season with how far in and whether it was watched.",
-      "kind": "list",
+      "description": "One series as a page (opened from a series row): its backdrop and logo, the seasons as tabs saying how many episodes are left, and the season's episodes as cards with the still, how far in, watched, the runtime and air date. It opens on the episode that is next.",
+      "kind": "view",
       "lazy": true,
       "keys": [
         {
           "keys": "enter",
-          "title": "Play or resume on a device"
+          "title": "Play or resume the episode on a device"
         },
         {
-          "keys": "cmd+o",
+          "keys": "up, down",
+          "title": "The previous or next episode"
+        },
+        {
+          "keys": "left, right",
+          "title": "The previous or next season"
+        },
+        {
+          "keys": "w",
+          "title": "Mark the episode watched or unwatched"
+        },
+        {
+          "keys": "shift+w",
+          "title": "Mark the season watched or unwatched"
+        },
+        {
+          "keys": "o",
           "title": "Open in Jellyfin"
-        },
-        {
-          "keys": "cmd+shift+p",
-          "title": "Mark played or unplayed (marked rows too: a season at once)"
-        },
-        {
-          "keys": "cmd+f",
-          "title": "Favourite"
-        },
-        {
-          "keys": "cmd+c",
-          "title": "Copy the link"
         }
       ]
     },
@@ -1547,8 +1551,8 @@
         "caption": "Jellyfin: what you are halfway through, the next episode and what just arrived; Enter resumes it on the TV or in the browser"
       },
       {
-        "file": "3-play-on.png",
-        "caption": "Play on: every Jellyfin app that is open, plus the browser and the Apple TV app, opened first when closed; it resumes where you left off"
+        "file": "3-episodes.png",
+        "caption": "A series as a page: the seasons as tabs with what is left of each, the episodes with their stills and how far in; it opens on the one that is next"
       },
       {
         "file": "4-requests.png",
@@ -1572,7 +1576,7 @@
         "caption": "A click opens the remote: the backdrop, when the credits roll and when it ends, the transport, the devices to move it to in one click, and what is next",
         "kind": "bar",
         "box": [
-          288,
+          280,
           64,
           840,
           960
