@@ -12,7 +12,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUDGET, render as renderChat, type ChatState } from "../atc/chat.ts";
-import { render as renderPopover, ordered, type PopoverState } from "../atc/view.ts";
+import { REST_ROWS, render as renderPopover, ordered, type PopoverState } from "../atc/view.ts";
 import type { Item, View, ViewNode } from "../.pal/sdk/src/protocol.ts";
 import { checkView } from "../.pal/sdk/src/view.ts";
 import { Host } from "../.pal/host/test/harness.ts";
@@ -54,6 +54,13 @@ describe("atc views", () => {
     expect(plan.actions.find((a) => a.id === "interrupt")!.title).toBe("Keep planning");
     expect(ids(pop({ cursor: TERMINAL }))).toEqual(["chat", "web", "outputs", "pin", "park", "new", "history", "pal"]);
     expect(texts(pop({ sessions: [], problem: "atc is unreachable at http://x: refused" }))).toEqual(expect.arrayContaining(["atc is out of reach", "atc is unreachable at http://x: refused"]));
+    // Hundreds of stopped sessions: the latest REST_ROWS drawn, the header counts all, the rest one line.
+    const old = Array.from({ length: 300 }, (_, i) => ({ ...by(SPIKE), sessionId: `old-${i}`, title: `old ${i}`, updated: new Date(T0 - (300 + i) * 60_000).toISOString() }));
+    const many = pop({ sessions: [...initial(), ...old] });
+    expect(texts(many)).toContain(`${301 - REST_ROWS} older in Sessions (p)`);
+    expect(texts(many)).toContain("Spike: streaming exports");
+    expect(texts(many).filter((t) => /^old \d+$/.test(t))).toEqual(Array.from({ length: REST_ROWS - 1 }, (_, i) => `old ${i}`));
+    expect(nodes(many.tree).find((n) => n.key === "h-stopped")).toMatchObject({ children: [expect.anything(), expect.objectContaining({ text: "301" })] });
   });
 
   test("chat: the ask as a card with its keys, the field only where a message can go, a stopped one resumed first, attachments as badges, the budget from the newest back", () => {

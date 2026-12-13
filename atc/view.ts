@@ -66,7 +66,16 @@ export const ordered = (list: Session[]): Session[] => {
   const live = list.filter((s) => s.state !== "past");
   return [...STATE_ORDER.flatMap((st) => live.filter((s) => s.state === st && !s.parked)), ...live.filter((s) => s.parked)];
 };
-export const current = (st: PopoverState): Session | undefined => { const rows = ordered(st.sessions); return rows.find((s) => keyOf(s) === st.cursor) ?? rows[0]; };
+/** At most this many stopped, and parked, rows in the popover: the latest; Sessions in pal lists them all. */
+export const REST_ROWS = 8;
+/** The popover's rows: `ordered`, the stopped and the parked cut to the latest `REST_ROWS` each. */
+export const popoverRows = (list: Session[]): Session[] => {
+  const rows = ordered(list);
+  const latest = (pick: (s: Session) => boolean) => rows.filter(pick).sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? "")).slice(0, REST_ROWS);
+  const keep = new Set([...latest((s) => !s.parked && s.state === "stopped"), ...latest((s) => !!s.parked)]);
+  return rows.filter((s) => !(s.parked || s.state === "stopped") || keep.has(s));
+};
+export const current = (st: PopoverState): Session | undefined => { const rows = popoverRows(st.sessions); return rows.find((s) => keyOf(s) === st.cursor) ?? rows[0]; };
 /** Several machines in the list: each row names its own. */
 const multiHost = (list: Session[]) => new Set(list.map((s) => s.host)).size > 1;
 
@@ -109,7 +118,7 @@ function header(title: string, n: number, color: TagColor, key: string): ViewNod
 }
 
 function sessionRow(s: Session, focused: boolean, st: PopoverState, hosts: boolean): ViewNode {
-  const lead = s.state === "needs-you" && keyOf(s) === keyOf(ordered(st.sessions)[0]);
+  const lead = s.state === "needs-you" && keyOf(s) === keyOf(popoverRows(st.sessions)[0]);
   const x = summaryOf(s);
   const gist = focused && !lead && condensed(x) ? (x.gist ?? []) : [];
   return row(
@@ -167,7 +176,7 @@ function hints(s?: Session): ViewNode {
 
 /** Every action the popover answers to; the first listed is Enter. A click on a row moves the ring (`at:<key>`, hidden). */
 export function actions(st: PopoverState): Action[] {
-  const rows = ordered(st.sessions);
+  const rows = popoverRows(st.sessions);
   const s = current(st);
   const base: Action[] = [
     { id: "new", title: "New session", shortcut: ["n", "cmd+n"] },
@@ -195,7 +204,8 @@ export function actions(st: PopoverState): Action[] {
 }
 
 export function render(st: PopoverState): View {
-  const rows = ordered(st.sessions);
+  const all = ordered(st.sessions);
+  const rows = popoverRows(st.sessions);
   const cur = current(st);
   const hosts = multiHost(rows);
   const kids: ViewNode[] = [];
@@ -206,17 +216,19 @@ export function render(st: PopoverState): View {
       const name = s.parked ? "parked" : s.state;
       if (name !== section) {
         section = name;
-        const n = rows.filter((x) => (s.parked ? x.parked : !x.parked && x.state === s.state)).length;
+        const n = all.filter((x) => (s.parked ? x.parked : !x.parked && x.state === s.state)).length;
         kids.push(s.parked ? header("Parked", n, "grey", "h-parked") : header(STATE[s.state].title, n, STATE[s.state].color, `h-${s.state}`));
       }
       kids.push(sessionRow(s, keyOf(s) === (cur && keyOf(cur)), st, hosts));
     }
+    const older = all.length - rows.length;
+    if (older) kids.push(text(`${older} older in Sessions (p)`, { key: "older", size: "xs", color: "muted" }));
     if (st.problem) kids.push(text(st.problem, { key: "problem", size: "xs", color: "destructive" }));
   }
   kids.push({ type: "divider", key: "rule" });
   const limits = st.limits && limitsRow(st.limits, st.now);
   if (limits) kids.push(limits);
   kids.push(hints(cur));
-  const n = rows.filter((s) => !s.parked).length;
+  const n = all.filter((s) => !s.parked).length;
   return { tree: column(kids, { key: "popover", padding: 3, gap: 1 }), actions: actions(st), title: n ? `${n} session${n === 1 ? "" : "s"}` : "atc", id: "sessions", keys: "actions" };
 }

@@ -21,7 +21,7 @@ import { render as renderChat } from "./chat.ts";
 import { KEY, sendKeys } from "./keys.ts";
 import * as live from "./live.ts";
 import * as term from "./terminal.ts";
-import { ASK, MARK, STATE, activity, allows, askOf, at, condensed, current, folder, interruptTitle, interrupts, keyOf, limitColor, ordered, render as renderPopover, said, sendable, short, since, subtitle, summaryOf, tokens, windows, type PopoverState } from "./view.ts";
+import { ASK, MARK, STATE, activity, allows, askOf, at, condensed, current, folder, interruptTitle, interrupts, keyOf, limitColor, ordered, popoverRows, render as renderPopover, said, sendable, short, since, subtitle, summaryOf, tokens, windows, type PopoverState } from "./view.ts";
 
 const EXT = "atc", ITEM = "sessions";
 /** Two reads within this share one fetch (the bar and a palette ask together); the stream keeps the list fresher anyway. */
@@ -693,7 +693,7 @@ async function popoverAction(action: string, ctx: BarCtx): Promise<Effect> {
     case "history": return { push: { extension: EXT, palette: "history" } };
   }
   const st = popoverState();
-  const rows = ordered(st.sessions);
+  const rows = popoverRows(st.sessions);
   const redraw = (): Effect => ({ view: renderPopover(popoverState()) });
   if (action.startsWith("at:")) { cursor = action.slice(3); return redraw(); }
   if (action === "down" || action === "up") {
