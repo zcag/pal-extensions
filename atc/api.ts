@@ -166,7 +166,7 @@ export async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", pa
 const enc = encodeURIComponent;
 
 export const me = () => request<Me>("GET", "/api/me");
-export const live = () => request<Session[]>("GET", "/api/sessions");
+export const live = () => request<Session[]>("GET", "/api/sessions", { recent: 1 });
 export const history = (q = "", limit = 100) => request<Session[]>("GET", "/api/history", { q, limit });
 export const transcript = (sid: string, before?: number) => request<Page>("GET", `/api/sessions/${enc(sid)}/transcript`, { before });
 export const outputs = (sid: string) => request<Outputs>("GET", `/api/sessions/${enc(sid)}/outputs`);
