@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { tile } from "../.pal/sdk/src/icon.ts";
 import { parseLsofListeners, parseSsListeners, portQuery } from "../processes/ports.ts";
 import { Host } from "../.pal/host/test/harness.ts";
+import { WINDOW_MS } from "../.pal/sdk/src/procs.ts";
 
 const MAC = process.platform === "darwin";
 const ACTIONS = ["kill", "force-kill", "copy-pid", ...(MAC ? ["activity-monitor"] : [])];
@@ -37,7 +38,7 @@ let host: Host;
 beforeAll(async () => { host = await Host.bundled({ only: ["processes"] }); });
 afterAll(() => host.kill());
 
-const list = (query?: string, filter?: string) => host.list("processes", "processes", query, filter ? { filter } : undefined);
+const list = (query?: string, filter?: string) => host.through(host.list("processes", "processes", query, filter ? { filter } : undefined), WINDOW_MS);
 const pick = (id: string, action?: string) => host.pick("processes", "processes", id, action);
 
 describe("processes", () => {
