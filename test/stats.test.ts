@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpus } from "node:os";
 import { tile } from "../.pal/sdk/src/icon.ts";
-import { parsePs } from "../.pal/sdk/src/procs.ts";
+import { parsePs, WINDOW_MS } from "../.pal/sdk/src/procs.ts";
 import { checkView } from "../.pal/sdk/src/view.ts";
 import { counted, cpuDelta, DISK, diskLevel, History, levelOf, macMemory, parseDf, parseIpAddr, parseMacMount, parseMeminfo, parseNetstat, parseProcMounts, parseProcNetDev, parsePsi, parseVmStat, rates, shownIface, volumes, type Sample, type Volume } from "../stats/sample.ts";
 import { colorOf, gb, ink, INNER_W, load, memorySegments, pct, rate, rateShort, renderCpu, renderDisk, renderLoad, renderMemory, renderNetwork, sparkGlyphs, sparkline, uptimeText } from "../stats/view.ts";
@@ -382,7 +382,9 @@ beforeAll(async () => {
   host = await Host.bundled();
   // The first render takes two readings FIRST_GAP_MS apart; the gap starts once the first reading (real tools) is in, so the clock
   // moves only while that gap is armed: moved blindly, it ran past the tools' own timeouts on a slow runner and killed `df` mid-read.
-  await host.through(host.render("stats", "cpu"), FIRST_GAP_MS);
+  const first = host.render("stats", "cpu");
+  if (process.platform === "linux") { await host.until(() => host.armed(WINDOW_MS), 3000, "the process baseline"); await host.advance(WINDOW_MS); }
+  await host.through(first, FIRST_GAP_MS);
 });
 afterAll(() => host.kill());
 
