@@ -18,7 +18,7 @@ M5 Max (18 cores, ~1100 processes), per call:
 | memory | `vm_stat` (Activity Monitor's arithmetic: app = anonymous less purgeable, used = app + wired + compressed, cached = file-backed + purgeable) and `sysctl -n hw.memsize vm.swapusage kern.memorystatus_vm_pressure_level` | `/proc/meminfo` (used = total less available, cached = page cache + buffers + reclaimable slab) and `/proc/pressure/memory` (PSI: warn from `some avg10` 10%, critical from `full avg10` 5%) | 1 ms + 1 ms |
 | network throughput per interface, with its IPv4 | `netstat -ibn` (the Link row's counters, the inet row's address) | `/proc/net/dev`, the addresses from `ip -j -br addr` every 30 s | 1.5 ms |
 | volumes | `df -kP` and `mount`, every 60 s | `df -kP` and `/proc/mounts`, every 60 s | 1 ms + 3 ms |
-| top processes | `ps` (the SDK's `listProcesses`), every 10 s, and every tick while the CPU or Memory popover is open | the same | 22 ms |
+| top processes | `ps` (the SDK's `listProcesses`), every 10 s, and every tick while the CPU or Memory popover is open | `/proc/<pid>/stat`, %cpu over the time since the previous read (Linux ps averages over a process's whole life), on the same schedule | 22 ms, 20-60 ms for 1500 processes |
 
 So a tick is about 5 ms every 3 s with nothing open, 27 ms with a process
 popover up. No root anywhere. **No temperature**: on macOS the sensors
