@@ -12,7 +12,7 @@
 // backoff; one that drops because the TV went to standby is not.
 import * as ipc from "./protocol/ipc.ts";
 import * as rest from "./protocol/rest.ts";
-import { Remote, KEYS, appsMsg, parseApps, clickMsg, iconMsg, imeText, keyMsg, moveMsg, remoteUrl, textEndMsg, textMsg } from "./protocol/remote.ts";
+import { Remote, Refused, KEYS, appsMsg, parseApps, clickMsg, iconMsg, imeText, keyMsg, moveMsg, remoteUrl, textEndMsg, textMsg } from "./protocol/remote.ts";
 import { ssdp, wol } from "./protocol/net.ts";
 import * as upnp from "./protocol/upnp.ts";
 import type { App, AppState, ChangeEvent, Conn, Driver, Found, Input, Key, Keyboard, Media, Paired, Pairing, Picture, PictureField, Power, Press, Sound } from "./types.ts";
@@ -21,7 +21,7 @@ import type { App, AppState, ChangeEvent, Conn, Driver, Found, Input, Key, Keybo
 export const POLL_MS = 3000;
 /** In polls, how old the list of sound outputs may get while the TV is on: a soundbar that wakes after the TV joins it late; sooner when the TV plays on one the list does not have yet. */
 const SPEAKERS_POLLS = 10, UNKNOWN_SPEAKER_POLLS = 2;
-/** Connect with a token: the TV answers at once or not at all. */
+/** A TV that knows the token answers within this; one still silent is showing its Allow prompt (a token it forgot), held open for `PAIR_MS`. */
 const CONNECT_MS = 5000;
 /** The Allow prompt stays up about 30 s on current TVs. */
 export const PAIR_MS = 35_000;
@@ -146,6 +146,8 @@ class RealConn implements Conn {
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private retryMs = RETRY_MIN_MS;
   private retryAt = 0;
+  /** The TV asked to allow pal and no one did: not asked again until the remote is used. */
+  private refused = false;
   token: string;
   private st: { power: Power; volume?: number; muted?: boolean; front?: AppState; media?: Media; keyboard: Keyboard; sound?: Sound; input?: Input["id"]; picture?: Picture } = { power: "unknown", keyboard: { open: false } };
   ipcToken: string | undefined;
@@ -163,7 +165,7 @@ class RealConn implements Conn {
   async start() {
     await this.poll();
     if (this.st.power === "off") throw new Error(`${this.device.name} does not answer; is it on and on this network?`);
-    if (this.st.power === "on") await this.openRemote().catch(() => {});
+    if (this.opening) await Promise.race([this.opening.catch(() => {}), sleep(CONNECT_MS)]);
     this.schedule();
   }
 
@@ -186,7 +188,7 @@ class RealConn implements Conn {
       else if (this.ipcToken) void this.readSound().catch(() => {});
     }
     if (power !== "on") return;
-    if (!this.r && !this.opening && Date.now() >= this.retryAt) void this.openRemote().catch(() => {});
+    if (!this.r && !this.opening && !this.refused && Date.now() >= this.retryAt) void this.openRemote().catch(() => {});
     const [upnpVol, upnpMute, media, front, states] = await Promise.all([
       upnp.soap(a, upnp.RC, "GetVolume", { Channel: "Master" }, 2000, this.w.upnpPort).then((f) => Number(f.CurrentVolume), () => undefined),
       upnp.soap(a, upnp.RC, "GetMute", { Channel: "Master" }, 2000, this.w.upnpPort).then((f) => f.CurrentMute === "1", () => undefined),
@@ -242,12 +244,17 @@ class RealConn implements Conn {
     this.st.media = m; this.emit({ kind: "media" });
   }
 
-  /** Open the remote (one attempt at a time); a later drop schedules the next attempt, backing off. */
+  /**
+   * Open the remote (one attempt at a time); a later drop schedules the next attempt, backing off.
+   * A TV that asks to allow pal again keeps the prompt up for the whole `PAIR_MS`, so Allow works and
+   * its new token is kept; when no one allows it, only using the remote asks again.
+   */
   private openRemote(): Promise<void> {
     if (this.r?.open) return Promise.resolve();
     return (this.opening ??= (async () => {
+      const asking = setTimeout(() => this.emit({ kind: "connection", up: false, error: `Press Allow on ${this.device.name} to let pal use its remote` }), CONNECT_MS);
       try {
-        const r = await Remote.connect(this.w.remote(this.device.address, this.token), CONNECT_MS);
+        const r = await Remote.connect(this.w.remote(this.device.address, this.token), PAIR_MS);
         if (this.closed) { r.close(); return; }
         this.r = r; this.retryMs = RETRY_MIN_MS;
         if (r.token && r.token !== this.token) { this.token = r.token; this.emit({ kind: "token", token: r.token }); }
@@ -261,10 +268,11 @@ class RealConn implements Conn {
         });
         this.emit({ kind: "connection", up: true });
       } catch (e) {
+        if (e instanceof Refused) this.refused = true;
         this.retryAt = Date.now() + this.retryMs; this.retryMs = Math.min(RETRY_MAX_MS, this.retryMs * 2);
         this.emit({ kind: "connection", up: false, error: errorMessage(e) });
         throw e;
-      } finally { this.opening = undefined; }
+      } finally { clearTimeout(asking); this.opening = undefined; }
     })());
   }
 
@@ -281,6 +289,7 @@ class RealConn implements Conn {
     if (this.r?.open) return this.r;
     // Network standby keeps the websocket on some TVs (KEY_POWER wakes from there); off is off.
     if (this.st.power === "off") throw new Error(`${this.device.name} is off`);
+    this.refused = false;
     await this.openRemote();
     if (!this.r) throw new Error("The TV's remote is not connected");
     return this.r;

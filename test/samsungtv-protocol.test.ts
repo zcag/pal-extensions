@@ -294,6 +294,19 @@ describe("the driver against a stand-in TV", () => {
     expect(tv.got.some((g) => g.params?.event === "ed.apps.launch")).toBe(false);
   });
 
+  test("a TV that refused the token is not asked again by the poll, only when the remote is used", async () => {
+    const { tv, port } = standIn();
+    tv.answer = { refuse: "ms.channel.unauthorized" };
+    const c = (conn = await makeDriver({ port, pollMs: 10 }).connect(paired("t-old")));
+    await until(() => tv.urls.length === 1);
+    await Bun.sleep(50);
+    expect(tv.urls.length).toBe(1);
+    tv.answer = { token: "t-new" };
+    await c.key("up");
+    await until(() => sends(tv).length === 1);
+    expect([tv.urls.length, c.token, sends(tv)[0].params.DataOfCmd]).toEqual([2, "t-new", "KEY_UP"]);
+  });
+
   test("standby: nothing read but power, no remote until asked; turning on presses Power on the socket, and the sound outputs are read", async () => {
     const { tv, port } = standIn();
     tv.power = "standby";

@@ -72,6 +72,9 @@ export function refusal(event: string): string {
   return `The TV closed the connection (${event})`;
 }
 
+/** The TV asked whether to allow pal and no one allowed it: Deny, or the prompt left to run out. */
+export class Refused extends Error {}
+
 export type RemoteEvent = { event: string; data?: any };
 
 /**
@@ -91,22 +94,22 @@ export class Remote {
 
   /**
    * Open the channel and wait for the TV's verdict: `ms.channel.connect`
-   * resolves, a refusal or `timeoutMs` (an unanswered Allow prompt, a TV
-   * that never speaks) rejects and closes.
+   * resolves, a refusal or `timeoutMs` (an unanswered Allow prompt) rejects
+   * with `Refused` and closes.
    */
   static connect(url: string, timeoutMs: number): Promise<Remote> {
     return new Promise((resolve, reject) => {
       // Bun's WebSocket takes `tls`: the TV's certificate is its own, signed by nothing a trust store has.
       const ws = new WebSocket(url, { tls: { rejectUnauthorized: false } } as any);
       let settled = false;
-      const fail = (why: string) => { if (settled) return; settled = true; clearTimeout(timer); try { ws.close(); } catch {} reject(new Error(why)); };
-      const timer = setTimeout(() => fail(/[?&]token=/.test(url) ? "The TV did not answer" : "No one pressed Allow on the TV in time"), timeoutMs);
+      const fail = (why: string, refused = false) => { if (settled) return; settled = true; clearTimeout(timer); try { ws.close(); } catch {} reject(refused ? new Refused(why) : new Error(why)); };
+      const timer = setTimeout(() => fail("No one pressed Allow on the TV in time", true), timeoutMs);
       ws.addEventListener("message", (m) => {
         if (settled) return;
         const e = parse(m.data);
         if (!e) return;
         if (e.event === "ms.channel.connect") { settled = true; clearTimeout(timer); resolve(new Remote(ws, typeof e.data?.token === "string" ? e.data.token : undefined)); }
-        else if (e.event === "ms.channel.unauthorized" || e.event === "ms.channel.timeOut") fail(refusal(e.event));
+        else if (e.event === "ms.channel.unauthorized" || e.event === "ms.channel.timeOut") fail(refusal(e.event), true);
       });
       ws.addEventListener("error", () => fail("Could not reach the TV's remote; is it on and on this network?"));
       ws.addEventListener("close", (c) => fail(c.code === 1000 ? "The TV closed the connection" : `The TV closed the connection (${c.code}${c.reason ? `: ${c.reason}` : ""})`));

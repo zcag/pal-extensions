@@ -55,7 +55,10 @@ Turning on from off is Wake-on-LAN to the TV's MAC (`protocol/net.ts`).
 The token, IP Control's token (`ipcToken`) and the TV's MAC stay in pal's
 storage (`<data dir>/pal/storage/samsungtv.json`, `devices`); which TV is
 current is the `device` setting. The TV may hand out a new token on a
-connect; it is kept. A TV paired without sound and picture (paired before
+connect; it is kept. A TV that forgot the token asks "Allow pal?" again on
+the next connect, and pal keeps that prompt up for the whole 35 s, so Allow
+works; when no one allows it, pal does not ask again by itself, only when
+the remote is used. A TV paired without sound and picture (paired before
 they existed, or IP Remote was off) is offered them on the remote: `b`
 there asks the TV, the wait counting down in the sound row; the rest of
 the pairing stays. When the TV no longer knows IP Control's token (it answers
