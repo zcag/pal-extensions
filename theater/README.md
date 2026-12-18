@@ -155,7 +155,7 @@ a refused key.
   and Next Up as a poster shelf (one a series; `left` and `right` choose,
   a click chooses and a second plays), and the devices (a click picks
   where it plays). `b` and `/` open Browse and Search. The item hides
-  then, keeping its glyph and the same popover for a strip that keeps it
+  then, and after two minutes paused, keeping its glyph and the same popover for a strip that keeps it
   (Settings › Bar, Always). A
   session in the Apple TV app (`jellyfin_tv_app`) is published as the
   same playback as the Apple TV extension's (`same: ["ext:appletv"]`),

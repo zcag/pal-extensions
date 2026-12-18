@@ -1245,7 +1245,7 @@
     },
     "playing": {
       "title": "Now Playing",
-      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote: the title's backdrop and logo, the position moving by the second with the intro and the credits marked on it (Intro Skipper's segments) and when they roll, Skip intro while in one and the next episode in the credits, back and forward 30 s, play or pause, stop, audio and subtitles, the devices as cards (a click moves what plays there, the browser and the Apple TV app opened first), and what is next as posters. With nothing playing it is a shelf of what you were watching, the chosen one large with Resume; the item hides then, keeping its glyph for a strip that wants it.",
+      "description": "Jellyfin from the bar: what plays on the strip, muted while paused, the position as a fill. The popover is the remote: the title's backdrop and logo, the position moving by the second with the intro and the credits marked on it (Intro Skipper's segments) and when they roll, Skip intro while in one and the next episode in the credits, back and forward 30 s, play or pause, stop, audio and subtitles, the devices as cards (a click moves what plays there, the browser and the Apple TV app opened first), and what is next as posters. With nothing playing it is a shelf of what you were watching, the chosen one large with Resume; the item hides then, and after two minutes paused, keeping its glyph for a strip that wants it.",
       "refresh": {
         "every": 30,
         "on": [

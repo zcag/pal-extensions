@@ -102,7 +102,7 @@ describe("now", () => {
     expect(mock.controls()).toEqual([{ session: "3:phone", op: "pause" }]);
   });
 
-  test("a tab on this machine names the browsers as the same playback, so media leaves their row to this item; Spotify here names its app too", async () => {
+  test("a tab on this machine names the browsers as the same playback, so media leaves their row to this item; Spotify here names its app too, the Apple TV its extension", async () => {
     const here = hostname().replace(/\.local$/i, "");
     const [web, spotify] = sessions(Date.now());
     mock.playing = [{ ...web, device: here }];
@@ -113,6 +113,10 @@ describe("now", () => {
     mock.changed();
     await host.until(() => published()?.app === "Spotify", 3000, "Spotify here published");
     expect(published()!.same).toEqual(["ext:spotify", "com.spotify.client"]);
+    mock.playing = [{ ...web, device: "Apple TV", deviceKind: "tv" }];
+    mock.changed();
+    await host.until(() => published()?.device === "Apple TV", 3000, "the Apple TV published");
+    expect(published()!.same).toEqual(["ext:appletv"]);
   });
 
   test("a system player from media: its track with the server's lyrics, the transport through the core", async () => {

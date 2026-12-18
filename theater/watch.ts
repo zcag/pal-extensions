@@ -18,6 +18,8 @@ import * as jf from "./jellyfin.ts";
 const ITEM = "playing", SKIP_S = 30, STRIP_CHARS = 44, PLAYING_REFRESH_S = 15, TICK_MS = 1000, FRESH_EVERY = 5;
 /** Within this of the end an episode offers the next one, credits segment or not. */
 const NEXT_AT_S = 60;
+/** Paused this long, the item leaves the strip as if nothing played (its glyph kept for a strip that wants it). */
+const PAUSED_HIDE_MS = 120_000;
 /** Credits shorter than this are not worth a time of their own next to the end. */
 const CREDITS_MIN_S = 120;
 const W = POPOVER_W, GAP = 8, COLS = 4, DEVICE_COLS = 3, HERO_H = 156;
@@ -68,15 +70,20 @@ async function state(fresh: boolean): Promise<State> {
 
 // ---- the strip ------------------------------------------------------------------------------------------------
 
-/** What plays, the first playing session leading; nothing playing hides with the glyph and the popover kept. */
+/** The session and title paused, and since when. */
+let pausedOn: string | undefined, pausedAt = 0;
+
+/** What plays, the first playing session leading; nothing playing, or paused for `PAUSED_HIDE_MS`, hides with the glyph and the popover kept. */
 export async function render(fresh: boolean): Promise<BarItem> {
   if (!configured("jellyfin")) return { hidden: true };
   const st = await state(fresh);
   const menu = { view: await view(st) };
   const states = { watching: st.sessions.length };
   const s = st.lead, it = s?.NowPlayingItem;
-  if (!s || !it) return { hidden: true, states, empty: { icon: GLYPH.jellyfin, tooltip: st.shelf.length ? `Nothing playing; ${st.shelf.length} to continue` : "Nothing playing on Jellyfin", menu } };
-  const paused = !!s.PlayState?.IsPaused;
+  const paused = !!s?.PlayState?.IsPaused;
+  const pause = paused ? `${s!.Id}\0${it?.Id}` : undefined;
+  if (pause !== pausedOn) [pausedOn, pausedAt] = [pause, Date.now()];
+  if (!s || !it || (paused && Date.now() - pausedAt >= PAUSED_HIDE_MS)) return { hidden: true, states, empty: { icon: GLYPH.jellyfin, tooltip: st.shelf.length ? `Nothing playing; ${st.shelf.length} to continue` : "Nothing playing on Jellyfin", menu }, ...(paused && { refresh: PLAYING_REFRESH_S }) };
   return {
     icon: paused ? GLYPH.pause : GLYPH.play,
     title: cut(jf.nameOf(it), STRIP_CHARS),

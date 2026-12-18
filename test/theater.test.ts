@@ -23,6 +23,8 @@ afterAll(() => { host.kill(); server.stop(true); });
 
 /** theater/rows.ts SEARCH_WAIT_MS: an input palette waits this long for more keystrokes before it asks (importing it would load the SDK outside a host). */
 const SEARCH_WAIT_MS = 300;
+/** theater/watch.ts `PAUSED_HIDE_MS`. */
+const PAUSED_HIDE_MS = 120_000;
 const INPUT = new Set(["jellyfin-search", "seerr-request", "radarr-add", "sonarr-add", "lidarr-add", "prowlarr-search", "hydra-search", "navidrome-search", "abs-search", "kavita-search", "shelfmark"]);
 /** A listing; for an input palette the clock moves past its wait. */
 const list = async (palette: string, query?: string, ctx?: Parameters<Host["list"]>[3]) => {
@@ -640,6 +642,11 @@ describe("theater", () => {
         Object.assign(JF_SESSIONS[0]!, { Client: "Neptune", DeviceName: "Apple TV" });
         await host.render("theater", "playing", { reason: "cli" });
         expect((host.published.get("theater\0player") as { same?: string[] }).same).toEqual(["ext:appletv"]);
+        // Paused, it stays muted for a while, then leaves the strip as if nothing played.
+        JF_SESSIONS[0]!.PlayState.IsPaused = true;
+        expect(await host.render("theater", "playing", { reason: "cli" })).toMatchObject({ color: "muted" });
+        await host.advance(PAUSED_HIDE_MS);
+        expect(await host.render("theater", "playing", { reason: "cli" })).toMatchObject({ hidden: true, refresh: 15 });
       } finally { resetSessions(); await host.render("theater", "playing", { reason: "cli" }); }
     });
 

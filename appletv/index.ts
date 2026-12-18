@@ -254,7 +254,11 @@ controls.onChange((c) => {
   if (c.control !== "player" || c.provider === NAME) return;
   void lookElsewhere().then((moved) => { if (moved) push(); });
 }, NAME);
-const shownElsewhere = (title?: string) => !!title && !!elsewhere?.toLowerCase().includes(title.toLowerCase());
+/** Either title holds the other: a Now server's "Tout oublier" for the TV's "Tout oublier (feat. Roméo Elvis)". */
+const shownElsewhere = (title?: string) => {
+  const [a, b] = [title?.toLowerCase(), elsewhere?.toLowerCase()];
+  return !!a && !!b && (a.includes(b) || b.includes(a));
+};
 
 async function barItem(): Promise<BarItem> {
   const dev = current(await paired());

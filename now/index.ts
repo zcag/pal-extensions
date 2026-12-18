@@ -87,15 +87,18 @@ const isSpotify = (s: MediaSession) => s.source === "spotify" || s.player.toLowe
 const THIS_HOST = hostname().replace(/\.local$/i, "").toLowerCase();
 /** The browsers a session on this machine (a tab a browser extension reports) also plays in, as the system's players see it. */
 const BROWSERS = ["com.google.Chrome", "com.apple.Safari", "company.thebrowser.Browser", "com.brave.Browser", "com.microsoft.edgemac", "org.mozilla.firefox", "org.chromium.Chromium"];
+const onAppleTv = (s: MediaSession) => s.deviceKind === "tv" && /apple\s*tv/i.test(s.device ?? "");
 /**
  * What else shows this playback (`same`): Spotify's own extension for a
- * Spotify session; on this machine, the app it plays in too (Spotify's,
- * else the browser), so media leaves that system row to this item.
+ * Spotify session, the Apple TV's for one playing there; on this machine,
+ * the app it plays in too (Spotify's, else the browser), so media leaves
+ * that system row to this item.
  */
 function sameOf(s: MediaSession): string[] {
   const here = !!s.device && s.device.toLowerCase() === THIS_HOST;
-  if (isSpotify(s)) return ["ext:spotify", ...(here ? ["com.spotify.client"] : [])];
-  return here ? BROWSERS : [];
+  const tv = onAppleTv(s) ? ["ext:appletv"] : [];
+  if (isSpotify(s)) return ["ext:spotify", ...tv, ...(here ? ["com.spotify.client"] : [])];
+  return [...tv, ...(here ? BROWSERS : [])];
 }
 
 // ---- covers -----------------------------------------------------------------------

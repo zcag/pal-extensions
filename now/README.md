@@ -52,6 +52,9 @@ is playing, Spotify's own item and Now row step aside (this player names
 Spotify's as the same playback, `same: ["ext:spotify"]`), and media lists
 it once. Without this extension, or with this item off the strips, Spotify's
 are as they were. Spotify's **Lyrics from** can ask this server first too.
+A session on an Apple TV names the Apple TV extension the same way
+(`ext:appletv`): its item keeps the TV mark and the remote, without the
+title.
 
 ## Live
 
