@@ -46,9 +46,16 @@ export type Conversation = {
 export type Sender = { id: string; name: string; avatar?: string };
 export type Attachment = { id: number; kind: "image" | "video" | "audio" | "voice" | "document" | "sticker" | string; mime: string; filename?: string; size?: number; url?: string };
 export type Reaction = { emoji: string; sender: Sender; fromMe: boolean };
+export type EmailAddress = { name?: string; address: string };
 export type Message = {
   id: number; conversationId: number; sender: Sender; fromMe: boolean; sentAt: string; kind: string; subject?: string; text: string;
   transcript?: string; status?: string; edited: boolean; deleted: boolean; attachments: Attachment[]; reactions: Reaction[];
+  /** The network's id; `replyTo` the one it quotes; `thread` the replies under a thread's first message. */
+  externalId?: string; replyTo?: string; thread?: { replies: number };
+  mentions?: { text: string; id: string; name?: string; me?: boolean }[];
+  email?: { from?: EmailAddress; to?: EmailAddress[]; cc?: EmailAddress[] };
+  /** The network's cards and where the message opens (`link`), among others. */
+  details?: Record<string, unknown>;
 };
 export type Page<T> = { next?: string } & T;
 export type Person = { id: number; name: string; avatar?: string; channels: Channel[]; lastMessageAt?: string; lastPreview?: string; lastFromMe: boolean; unread: number };
@@ -171,6 +178,21 @@ export function picture(path: string | undefined, px = AVATAR_PX): Promise<strin
   return p;
 }
 export const forgetPictures = () => pictures.clear();
+
+/** A link card's picture from the web (no token), kept once per url; undefined past MAX_BYTES or not a picture. */
+export function webPicture(url: string): Promise<string | undefined> {
+  let p = pictures.get(url);
+  if (!p) {
+    p = fetch(url, { signal: AbortSignal.timeout(HTTP_MS), headers: { accept: "image/*" } }).then(async (r) => {
+      const type = r.headers.get("content-type")?.split(";")[0] ?? "";
+      if (!r.ok || !type.startsWith("image/") || type === "image/svg+xml") return undefined;
+      const buf = Buffer.from(await r.arrayBuffer());
+      return buf.length && buf.length <= MAX_BYTES ? `data:${type};base64,${buf.toString("base64")}` : undefined;
+    }).catch(() => undefined);
+    pictures.set(url, p);
+  }
+  return p;
+}
 
 /** Where a conversation opens in Wisp's web client (a message in it with `m`). */
 export const webUrl = (id?: number, message?: number) => `${base()}${id ? `/all/${id}` : "/inbox"}${message ? `?m=${message}` : ""}`;

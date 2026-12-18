@@ -65,8 +65,8 @@ export function messages(): Record<number, Message[]> {
     [ADA]: [
       msg({ id: 1, conversationId: ADA, sender: { id: "ada", name: "Ada Lindqvist" }, text: "Found the old engine notes, look", sentAt: iso(60 * 25), attachments: [{ id: 9001, kind: "image", mime: "image/png", filename: "notes.png", url: "/api/v1/attachments/9001" }] }),
       msg({ id: 2, conversationId: ADA, sender: { id: "", name: "" }, fromMe: true, text: "Wonderful. Bring them tonight?", sentAt: iso(60 * 24), status: "read", reactions: [{ emoji: "👍", sender: { id: "ada", name: "Ada Lindqvist" }, fromMe: false }] }),
-      msg({ id: 3, conversationId: ADA, sender: { id: "ada", name: "Ada Lindqvist" }, text: "I will", sentAt: iso(6) }),
-      msg({ id: 4, conversationId: ADA, sender: { id: "ada", name: "Ada Lindqvist" }, text: "Are we still on for tonight?", sentAt: iso(4) }),
+      msg({ id: 3, conversationId: ADA, sender: { id: "ada", name: "Ada Lindqvist" }, text: "I will", sentAt: iso(6), externalId: "m3" }),
+      msg({ id: 4, conversationId: ADA, sender: { id: "ada", name: "Ada Lindqvist" }, text: "Are we still on for tonight? Menu: https://bistro.example/menu", sentAt: iso(4), replyTo: "m3" }),
     ],
     [FAMILY]: [
       msg({ id: 11, conversationId: FAMILY, sender: { id: "mum", name: "Mum", avatar: "/api/v1/avatars/contact/1/mum?v=1" }, text: "Sunday lunch at 1?", sentAt: iso(20) }),
@@ -75,7 +75,11 @@ export function messages(): Record<number, Message[]> {
       msg({ id: 14, conversationId: FAMILY, sender: { id: "tom", name: "Tom" }, kind: "voice", text: "", sentAt: iso(17), attachments: [{ id: 9003, kind: "voice", mime: "audio/ogg" }] }),
     ],
     [Q4]: [msg({ id: 21, conversationId: Q4, kind: "email", sender: { id: "lin@acme.example", name: "Lin Park" }, subject: "Q4 plan", text: "Hi Ana,\n\nHere is the draft for Thursday. The hiring section still needs numbers.\n\nLin", sentAt: iso(42) })],
-    [RELEASES]: [msg({ id: 31, conversationId: RELEASES, sender: { id: "U2", name: "Grace" }, text: "@ana can you sign off 2.4?", sentAt: iso(65) })],
+    [RELEASES]: [
+      msg({ id: 32, conversationId: RELEASES, sender: { id: "U3", name: "Ravi Menon" }, text: "2.4 is tagged. Changelog: *faster sync*, `--dry-run` for imports, and the new export dialog\n• release notes: https://notes.example/2.4\n• rollout starts with 10% of workspaces", sentAt: iso(140), thread: { replies: 3 }, reactions: [{ emoji: "🎉", sender: { id: "U2", name: "Grace" }, fromMe: false }, { emoji: "🎉", sender: { id: "U4", name: "Ola" }, fromMe: false }, { emoji: "🚀", sender: { id: "", name: "" }, fromMe: true }] }),
+      msg({ id: 33, conversationId: RELEASES, sender: { id: "U3", name: "Ravi Menon" }, text: "Staging looks clean so far", sentAt: iso(138) }),
+      msg({ id: 31, conversationId: RELEASES, sender: { id: "U2", name: "Grace" }, text: "@ana can you sign off 2.4?", sentAt: iso(65), mentions: [{ text: "@ana", id: "U1", name: "Ana", me: true }] }),
+    ],
     [KARGO]: [msg({ id: 41, conversationId: KARGO, sender: { id: "KARGO", name: "KARGO" }, text: "Your parcel is out for delivery", sentAt: iso(130) })],
     [GRACE]: [msg({ id: 51, conversationId: GRACE, sender: { id: "", name: "" }, fromMe: true, kind: "email", subject: "Slides", text: "I will send the slides tonight", sentAt: iso(60 * 26) })],
     [LEASE]: [msg({ id: 61, conversationId: LEASE, kind: "email", sender: { id: "lettings@example.com", name: "Lettings" }, subject: "Lease renewal", text: "The new terms are attached", sentAt: iso(60 * 50), attachments: [{ id: 9002, kind: "document", mime: "application/pdf", filename: "terms.pdf", url: "/api/v1/attachments/9002" }] })],

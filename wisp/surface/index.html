@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conversation</title>
+  <script src="/__pal/surface.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.ts"></script>
+</head>
+<body>
+  <header id="head"></header>
+  <main id="scroll"><div id="older" hidden></div><div id="list"></div></main>
+  <button id="jump" type="button" tabindex="-1" hidden aria-label="Newest messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <footer id="compose">
+    <div id="replying" hidden></div>
+    <div id="drafted" hidden></div>
+    <div id="picker" hidden></div>
+    <div class="field" id="fieldrow">
+      <textarea id="field" rows="1" spellcheck="true" autocomplete="off"></textarea>
+      <button id="send" type="button" tabindex="-1" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z" fill="currentColor"/></svg></button>
+    </div>
+    <div id="readonly" hidden></div>
+  </footer>
+  <div id="toast" hidden></div>
+</body>
+</html>

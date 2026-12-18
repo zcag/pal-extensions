@@ -3,33 +3,31 @@
 // (api.ts). Six palettes and a bar item over one data layer (data.ts):
 // Inbox lists a Wisp view (Inbox, Updates, To do, All) with every
 // account's conversations in one list; Conversations is every recent one,
-// reached by name from pal's root; Conversation is a view of one (chat.ts)
-// to read and answer, its field filled with a reply left there as a draft; New
+// reached by name from pal's root; Conversation is a page of one
+// (surface/, thread.ts) drawn the way its network draws it, to read and answer, its field filled with a reply left there as a draft; New
 // Message writes to a person from Wisp's people; Search is Wisp's own
 // search language; Accounts says how each connection is doing. The bar item counts unread
 // per network (or per account, or in all) as coloured glyphs on one
 // strip, and its popover (view.ts) is the whole inbox behind tabs. The
 // event stream (live.ts) redraws the bar and an open conversation as
 // messages arrive.
-import { bar, errorMessage, failed, hint, now, preview, settings, state, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View } from "@zcag/pal";
+import { bar, errorMessage, failed, hint, now, settings, state, surface, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View } from "@zcag/pal";
 import * as api from "./api.ts";
 import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures, log, picture, webUrl, type Account, type Conversation, type Counts, type Message, type Person, type Split } from "./api.ts";
-import { render as renderChat, type ChatState } from "./chat.ts";
+import { cardImageUrls, page, type Page } from "./thread.ts";
 import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
 import * as live from "./live.ts";
-import { actions as popActions, avatarColor, current, initial, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
+import { avatarColor, current, initial, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
 
 const ITEM = "inbox";
 const SETTINGS_URL = "pal://settings/extensions";
-const REOPEN_MS = 60;
 /** Rows of a list that get their picture fetched; the rest wear the network's glyph. */
 const PICTURES = 60;
 /** Photos of a conversation drawn inline, the newest. */
-const PHOTOS = 8;
+const PHOTOS = 16;
 const UNREAD_MARK = new Set(["gmail", "whatsapp", "telegram"]);
 /** How often an open conversation asks Wisp whether a transcript is done, and for how many rounds at most. */
 const POLL_MS = 2000, POLL_ROUNDS = 45;
-const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 // Another server or token: nothing fetched applies, and the stream follows the new one.
 settings.onChange(() => { drop(); forgetPictures(); forgetNetworks(); live.restart(); }, EXT);
@@ -176,7 +174,7 @@ const photosOf = (msgs: Message[]) => msgs.flatMap((m) => m.attachments.filter((
 
 /** The pane: the account and the state over the latest messages. */
 async function pane(id: number): Promise<Detail> {
-  const [{ conversation: c, messages }, accs] = await Promise.all([api.messages(id, { limit: 15 }), accountMap()]);
+  const [{ conversation: c, messages }, accs] = await Promise.all([api.messages(id, { limit: 8 }), accountMap()]);
   const images: Record<number, string> = {};
   await Promise.all(photosOf(messages).map(async (a) => { const d = await picture(a.url, api.PHOTO_PX); if (d) images[a.id] = d; }));
   const chips: Detail["chips"] = [];
@@ -378,44 +376,112 @@ async function accountRows(ctx?: Ctx): Promise<Item[]> {
 
 /** Per open conversation: what was fetched for it. */
 type Open = {
-  id: number; messages: Message[]; next?: string; c?: Conversation; images: Record<number, string>; senders: Record<string, string>; avatar?: string; problem?: string; readSent?: boolean;
-  draft?: api.Draft; cursor?: number; replyTo?: Message; fill?: string; reacting?: number;
+  id: number; messages: Message[]; next?: string; c?: Conversation; problem?: string; readSent?: boolean; draft?: api.Draft; avatar?: string;
+  faces: Record<string, string>; photos: Record<number, string>; cardImages: Record<string, string>;
+  /** Opened to look, not to read: a preview leaves it unread. */
+  peek?: boolean;
   /** Asked this open: a message whose transcript is on its way. */
   transcribing?: number; poll?: ReturnType<typeof setTimeout>; rounds?: number;
 };
 const opened = new Map<number, Open>();
+/** Senders' pictures fetched for one page, the most recent senders first. */
+const FACES = 40, CARD_IMAGES = 8;
 
-const idOf = (ctx?: Ctx): number | undefined => { const v = (ctx?.args as { id?: unknown } | undefined)?.id; const n = Number(v); return Number.isFinite(n) && n > 0 ? n : undefined; };
+type Args = { id?: unknown; peek?: unknown };
+const idOf = (ctx?: Ctx): number | undefined => { const n = Number((ctx?.args as Args | undefined)?.id); return Number.isFinite(n) && n > 0 ? n : undefined; };
+function openOf(id: number, ctx?: Ctx): Open {
+  let o = opened.get(id);
+  if (!o) { o = { id, messages: [], faces: {}, photos: {}, cardImages: {} }; opened.set(id, o); }
+  if (ctx?.args) o.peek = !!(ctx.args as Args).peek;
+  return o;
+}
 
 async function load(o: Open, older = false) {
   const page = await api.messages(o.id, { limit: 40, cursor: older ? o.next : undefined });
   o.c = page.conversation;
-  const have = new Set(o.messages.map((m) => m.id));
-  o.messages = older ? [...page.messages.filter((m) => !have.has(m.id)), ...o.messages] : page.messages;
-  o.next = page.next;
+  const have = new Set(o.messages.map((m) => m.id)), got = new Set(page.messages.map((m) => m.id));
+  const start = page.messages.length ? Date.parse(page.messages[0].sentAt) : Infinity;
+  const kept = older ? [] : o.messages.filter((m) => !got.has(m.id) && Date.parse(m.sentAt) < start);
+  o.messages = older ? [...page.messages.filter((m) => !have.has(m.id)), ...o.messages] : [...kept, ...page.messages];
+  if (older || !kept.length) o.next = page.next;
   o.problem = undefined;
-  const photos = photosOf(o.messages);
-  const faces = isGroup(o.c) ? [...new Set(o.messages.map((m) => m.sender.avatar).filter((x): x is string => !!x))] : [];
+  const faces = [...new Set(o.messages.map((m) => m.sender.avatar).reverse().filter((x): x is string => !!x && !o.faces[x]))].slice(0, FACES);
   const [avatar] = await Promise.all([
     picture(o.c.avatar),
-    api.draftOf(o.id).then((d) => { if (d && o.fill === undefined) o.fill = d.text; o.draft = d; }, () => {}),
-    ...photos.map(async (a) => { const d = await picture(a.url, api.PHOTO_PX); if (d) o.images[a.id] = d; }),
-    ...faces.map(async (f) => { const d = await picture(f); if (d) o.senders[f] = d; }),
+    api.draftOf(o.id).then((d) => { o.draft = d; }, () => {}),
+    ...photosOf(o.messages).filter((a) => !o.photos[a.id]).map(async (a) => { const d = await picture(a.url, api.PHOTO_PX); if (d) o.photos[a.id] = d; }),
+    ...faces.map(async (f) => { const d = await picture(f); if (d) o.faces[f] = d; }),
+    ...cardImageUrls(o.messages).slice(-CARD_IMAGES).filter((u) => !o.cardImages[u]).map(async (u) => { const d = await api.webPicture(u); if (d) o.cardImages[u] = d; }),
   ]);
   o.avatar = avatar as string | undefined;
 }
 
-async function state_(o: Open, compact?: boolean): Promise<ChatState> {
+async function pageOf(o: Open): Promise<Page> {
   const accs = await accountMap();
   const c = o.c ?? ({ id: o.id, accountId: 0, channel: "", kind: "direct", title: "Conversation", lastPreview: "", lastFromMe: false, unread: 0, counted: true, triage: { state: "inbox" }, inInbox: true } as Conversation);
-  return {
-    c, account: accountLabel(accs, c), network: net(c.channel), messages: o.messages, images: o.images, senders: o.senders, avatar: o.avatar,
-    more: !!o.next, canSend: !!o.c && canSend(accs, c), canUnread: UNREAD_MARK.has(c.channel), now: now(), compact, problem: o.problem,
-    draft: o.draft, cursor: o.cursor, replyTo: o.replyTo, fill: o.fill,
-  };
+  return page({
+    c, messages: o.messages, account: accountLabel(accs, c), network: { name: net(c.channel).name }, canSend: !!o.c && canSend(accs, c),
+    canUnread: UNREAD_MARK.has(c.channel), more: !!o.next, now: now(), avatar: o.avatar, faces: o.faces, photos: o.photos, cardImages: o.cardImages,
+    ...(o.draft && { draft: { text: o.draft.text, ...(o.draft.by && { by: o.draft.by }) } }),
+    ...(o.problem && { problem: o.problem }), ...(o.peek && { peek: true }), ...(o.transcribing && { transcribing: o.transcribing }),
+  });
 }
 
-/** While Wisp transcribes a message this view asked for, ask again every POLL_MS and draw its words when they come. */
+function conversationActions(c?: Conversation): Action[] {
+  const todo = !!c && isTodo(c);
+  return [
+    { id: "web", title: "Open in Wisp", shortcut: "cmd+o" },
+    { id: "todo", title: todo ? "Clear the To do" : "To do", shortcut: "cmd+t" },
+    { id: "later", title: "To do tomorrow morning", shortcut: "cmd+shift+t" },
+    { id: "waiting", title: "Waiting on them (a To do again in 3 days)", shortcut: "cmd+shift+w" },
+    { id: "archive", title: "Done (archive)", shortcut: "cmd+e" },
+    ...(c && (UNREAD_MARK.has(c.channel) || c.unread) ? [{ id: c.unread ? "read" : "unread", title: c.unread ? "Mark read" : "Mark unread", shortcut: "cmd+u" }] : []),
+    { id: "reply-to", title: "Reply to the selected message", shortcut: "cmd+r" },
+    { id: "react", title: "React to the selected message", shortcut: "cmd+shift+e" },
+    { id: "open-link", title: "Open the selected message's link", shortcut: "cmd+l" },
+    { id: "copy-last", title: "Copy the selected message", shortcut: "cmd+shift+c" },
+    { id: "prev-message", title: "Previous message", shortcut: "cmd+up" },
+    { id: "next-message", title: "Next message", shortcut: "cmd+down" },
+    { id: "older", title: "Older messages", shortcut: "cmd+[" },
+  ];
+}
+
+const conversationLevel = (id: number, c?: Pick<Conversation, "title"> & Partial<Conversation>): View => ({
+  title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions",
+  tree: { type: "surface", src: "surface/index.html" }, actions: conversationActions(c as Conversation | undefined),
+});
+
+async function conversationView(ctx?: Ctx): Promise<View> {
+  hook();
+  const id = idOf(ctx) ?? (await list("inbox").catch(() => [] as Conversation[]))[0]?.id;
+  if (!id) return { title: "Wisp", id: "none", keys: "actions", tree: { type: "text", value: "Nothing to open: the inbox is empty", style: "muted", size: "sm" }, actions: [{ id: "web", title: "Open Wisp", shortcut: "cmd+o" }] };
+  const o = openOf(id, ctx);
+  return conversationLevel(id, o.c ?? (await one(id).catch(() => undefined)));
+}
+
+/** Opening is reading, as in Wisp: once per open, unless it is a preview or the setting says not to. */
+function readOnOpen(o: Open) {
+  if (!o.c?.unread || o.peek || conf().read_on_open === false || o.readSent) return;
+  o.readSent = true;
+  api.markRead(o.id).then(async () => {
+    changed();
+    if (o.c) o.c = { ...o.c, unread: 0 };
+    await redrawOpen(o.id);
+  }).catch((e) => log(`read on open ${o.id}: ${errorMessage(e)}`));
+}
+
+/** Every open page of this conversation drawn again, and its level's actions, from what was fetched. */
+async function redrawOpen(id: number, refetch = false) {
+  const o = opened.get(id);
+  if (!o) return;
+  if (refetch) { try { await load(o); } catch (e) { o.problem = problemOf(e); } }
+  if (!liveView.open().some((ev) => ev.extension === EXT && ev.palette === "conversation" && ev.id === String(id))) return;
+  const target = { palette: "conversation", id: String(id) };
+  surface.post({ op: "page", page: await pageOf(o) }, target).catch(() => {});
+  liveView.update(conversationLevel(id, o.c), target).catch(() => {});
+}
+
+/** While Wisp transcribes a message the page asked for, ask again every POLL_MS and draw its words when they come. */
 function poll(o: Open) {
   clearTimeout(o.poll);
   if (!o.transcribing) return;
@@ -429,108 +495,94 @@ function poll(o: Open) {
   }, POLL_MS);
 }
 
-async function conversationView(ctx?: Ctx, fresh = true): Promise<View> {
-  hook();
-  const id = idOf(ctx) ?? (await list("inbox").catch(() => [] as Conversation[]))[0]?.id;
-  if (!id) return { title: "Wisp", id: "none", keys: "actions", tree: { type: "text", value: "Nothing to open: the inbox is empty", style: "muted", size: "sm" }, actions: [{ id: "web", title: "Open Wisp", shortcut: "cmd+o" }] };
-  let o = opened.get(id);
-  if (!o) { o = { id, messages: [], images: {}, senders: {} }; opened.set(id, o); }
-  if (fresh || !o.c) { try { await load(o); } catch (e) { o.problem = problemOf(e); } }
-  // Opening is reading, as in Wisp: once per open, in the background, and the view redrawn when it lands.
-  if (o.c?.unread && conf().read_on_open !== false && !o.readSent) {
-    o.readSent = true;
-    const target = o;
-    api.markRead(id).then(async () => {
-      changed();
-      if (target.c) target.c = { ...target.c, unread: 0 };
-      await redrawOpen(id);
-    }).catch((e) => log(`read on open ${id}: ${errorMessage(e)}`));
-  }
-  return renderChat(await state_(o, ctx?.compact));
+/** A link from the page, opened by the system: an Effect cannot travel back over `pal.send`. */
+function openOutside(url: string) {
+  if (!/^(https?:|mailto:|tel:)/i.test(url)) return;
+  const argv = process.env.PAL_OPEN_URL ? [process.env.PAL_OPEN_URL, url] : process.platform === "darwin" ? ["open", url] : ["xdg-open", url];
+  Bun.spawn(argv, { stdin: "ignore", stdout: "ignore", stderr: "ignore" }).unref();
+}
+async function copyOut(text: string): Promise<boolean> {
+  const argv = process.platform === "darwin" ? ["pbcopy"] : Bun.which("wl-copy") ? ["wl-copy"] : Bun.which("xclip") ? ["xclip", "-selection", "clipboard"] : undefined;
+  if (!argv) return false;
+  const p = Bun.spawn(argv, { stdin: "pipe", stdout: "ignore", stderr: "ignore" });
+  p.stdin.write(text);
+  await p.stdin.end();
+  return (await p.exited) === 0;
 }
 
-/** Every open level of this conversation drawn again from what was fetched. */
-async function redrawOpen(id: number, refetch = false) {
-  const o = opened.get(id);
-  if (!o) return;
-  if (refetch) { try { await load(o); } catch (e) { o.problem = problemOf(e); } }
-  for (const ev of liveView.open()) {
-    if (ev.extension !== EXT || ev.palette !== "conversation" || ev.id !== String(id)) continue;
-    liveView.update(renderChat(await state_(o, ev.compact)), { palette: "conversation", id: String(id) }).catch(() => {});
-  }
-}
+type PageMsg = { op?: string; text?: string; replyTo?: number; id?: number | string; emoji?: string; url?: string; message?: number };
+type PageReply = { page?: Page; note?: string; error?: string } | undefined;
 
-async function conversationPick(viewId: string, action: string, ctx?: Ctx): Promise<Effect> {
-  const id = Number(viewId);
-  const o = opened.get(id) ?? { id, messages: [], images: {}, senders: {} };
-  opened.set(id, o);
-  const redraw = async (): Promise<Effect> => ({ view: renderChat(await state_(o, ctx?.compact)) });
-  const at = (d: number) => {
-    const i = o.messages.findIndex((m) => m.id === o.cursor);
-    const next = i < 0 ? (d < 0 ? o.messages.length - 1 : 0) : Math.max(0, Math.min(o.messages.length - 1, i + d));
-    return o.messages[next];
-  };
-  /** The message a reply or a reaction is for: the cursor's, else the newest of theirs. */
-  const target = () => o.messages.find((m) => m.id === o.cursor) ?? [...o.messages].reverse().find((m) => !m.fromMe) ?? o.messages.at(-1);
-  if (action.startsWith("transcribe:")) {
-    const mid = Number(action.slice(11));
-    try { await api.transcribe(mid); } catch (e) { return failed("transcribe it", problemOf(e)); }
-    o.transcribing = mid; o.rounds = 0; poll(o);
-    return { keep: true, hud: "Transcribing" };
-  }
-  if (action.startsWith("attachment:")) {
-    const a = o.messages.flatMap((m) => m.attachments.map((x) => ({ m, x }))).find(({ x }) => String(x.id) === action.slice(11));
-    return { open: a ? webUrl(id, a.m.id) : webUrl(id) };
-  }
-  switch (action) {
+async function conversationMessage(raw: unknown, ctx?: Ctx): Promise<PageReply> {
+  const msg = (raw ?? {}) as PageMsg;
+  const id = idOf(ctx);
+  if (!id) return { error: "No conversation to open" };
+  const o = openOf(id, ctx);
+  const fresh = async (extra: Omit<NonNullable<PageReply>, "page"> = {}): Promise<PageReply> => ({ page: await pageOf(o), ...extra });
+  switch (msg.op) {
+    case "open":
+      hook();
+      try { await load(o); } catch (e) { o.problem = problemOf(e); }
+      readOnOpen(o);
+      if (o.c) liveView.update(conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
+      return fresh();
+    case "older":
+      if (!o.next) return fresh();
+      try { await load(o, true); } catch (e) { return { error: `Could not fetch older messages: ${problemOf(e)}` }; }
+      return fresh();
     case "send": {
-      const text = String(ctx?.values?.input ?? "").trim();
-      if (!text) return { keep: true };
-      try { await api.send(id, text, o.replyTo?.id); } catch (e) { return failed("send it", problemOf(e)); }
-      o.replyTo = undefined; o.fill = undefined; o.draft = undefined; o.cursor = undefined;
+      const text = String(msg.text ?? "").trim();
+      if (!text) return;
+      try { await api.send(id, text, msg.replyTo); } catch (e) { return { error: `Could not send it: ${problemOf(e)}` }; }
+      o.draft = undefined;
       changed();
       try { await load(o); } catch { /* the stream brings it */ }
-      const v = renderChat(await state_(o, ctx?.compact));
-      // The field empties only by closing: answer without it, then put it back.
-      setTimeout(() => liveView.update(v, { palette: "conversation", id: viewId }).catch(() => {}), REOPEN_MS);
-      const { input: _, ...closed } = v;
-      return { view: closed };
+      return fresh();
     }
-    case "older": {
-      if (!o.next) return { keep: true };
-      try { await load(o, true); } catch (e) { return failed("fetch older messages", e); }
-      return redraw();
+    case "act": {
+      const action = String(msg.id ?? "");
+      if (!DONE[action]) return { error: `No action ${action}` };
+      const r = await writeAll([id], action);
+      if (r.toast) return { error: [r.toast.title, r.toast.message].filter(Boolean).join(": ") };
+      if (action === "unread") o.readSent = true;
+      try { await load(o); } catch { /* keep what is shown */ }
+      liveView.update(conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
+      return fresh({ note: DONE[action === "todo" && r.hud?.startsWith(DONE["clear-todo"]) ? "clear-todo" : action] });
     }
-    case "prev-message": case "next-message": o.cursor = at(action === "prev-message" ? -1 : 1)?.id; return redraw();
-    case "reply-to": o.replyTo = target(); o.cursor = o.replyTo?.id; return redraw();
-    case "cancel-reply": o.replyTo = undefined; return redraw();
     case "react": {
-      const m = target();
-      if (!m) return { keep: true };
-      o.reacting = m.id;
-      const mine = m.reactions.find((r) => r.fromMe)?.emoji;
-      return { form: { id: viewId, title: `React to ${m.fromMe ? "your message" : m.sender.name || "it"}`, fields: [{ kind: "select", id: "emoji", label: "Reaction", default: mine ?? REACTIONS[0], description: truncate(line(m), 80), options: [...REACTIONS.map((e) => ({ id: e, title: e })), ...(mine ? [{ id: "", title: "Take mine back" }] : [])] }], submit: { id: "react-send", title: "React" } } };
-    }
-    case "react-send": {
-      const m = o.messages.find((x) => x.id === o.reacting);
-      if (!m) return { keep: true };
-      const emoji = String(ctx?.values?.emoji ?? ""), mine = m.reactions.find((r) => r.fromMe)?.emoji;
-      try { if (emoji) await api.react(m.id, emoji); else if (mine) await api.unreact(m.id, mine); } catch (e) { return failed("react", problemOf(e)); }
+      const m = o.messages.find((x) => x.id === Number(msg.id));
+      if (!m) return;
+      const emoji = String(msg.emoji ?? ""), mine = m.reactions.find((r) => r.fromMe)?.emoji;
+      try { if (emoji && emoji !== mine) await api.react(m.id, emoji); else if (mine) await api.unreact(m.id, mine); } catch (e) { return { error: `Could not react: ${problemOf(e)}` }; }
       try { await load(o); } catch { /* the stream brings it */ }
-      redrawOpen(id).catch(() => {});
-      return toast(emoji ? `Reacted ${emoji}` : "Reaction taken back", truncate(line(m), 60));
+      return fresh({ note: emoji && emoji !== mine ? `Reacted ${emoji}` : "Reaction taken back" });
     }
-    case "web": return { open: webUrl(id) };
-    case "copy-last": {
-      const m = [...o.messages].reverse().find((x) => !x.deleted);
-      return m ? { copy: m.text || line(m) } : toast("No message to copy", undefined, "failure");
+    case "transcribe": {
+      const mid = Number(msg.id);
+      try { await api.transcribe(mid); } catch (e) { return { error: `Could not transcribe it: ${problemOf(e)}` }; }
+      o.transcribing = mid; o.rounds = 0; poll(o);
+      return fresh({ note: "Transcribing" });
     }
+    case "link": if (msg.url) openOutside(String(msg.url)); return;
+    case "web": openOutside(webUrl(id, msg.message ? Number(msg.message) : undefined)); return;
+    case "file": {
+      const hit = o.messages.flatMap((m) => m.attachments.map((a) => ({ m, a }))).find(({ a }) => a.id === Number(msg.id));
+      const doc = hit?.a.mime.startsWith("application/vnd.google-apps") ? /https:\/\/(docs|drive)\.google\.com\/[^\s)]+/.exec(hit.m.text)?.[0] : undefined;
+      openOutside(doc ?? webUrl(id, hit?.m.id));
+      return;
+    }
+    case "copy": return (await copyOut(String(msg.text ?? ""))) ? { note: "Copied" } : { error: "No clipboard tool found" };
   }
+  return { error: `Unknown request ${String(msg.op)}` };
+}
+
+/** The keys a level of the conversation answers with no page in front (an app before surfaces, a test): Wisp. */
+async function conversationPick(viewId: string, action: string): Promise<Effect> {
+  const id = Number(viewId);
+  if (action === "web" || !Number.isFinite(id)) return { open: webUrl(Number.isFinite(id) ? id : undefined) };
   const r = await writeAll([id], action);
-  if (r.toast) return r;
-  if (action === "unread") o.readSent = true;
-  try { await load(o); } catch { /* keep what is shown */ }
-  return { ...(await redraw()), ...(r.hud && { hud: r.hud }) };
+  if (!r.toast) await redrawOpen(id, true);
+  return r;
 }
 
 // ---- live: the stream redraws the bar and the open conversations --------------------------------------------
@@ -703,7 +755,7 @@ async function popAction(action: string, ctx?: BarCtx): Promise<Effect> {
   if (!cur) return { keep: true };
   switch (action) {
     case "open": return pushConversation(cur);
-    case "preview": return preview(await pane(cur.id).catch((e) => ({ markdown: `_${problemOf(e)}_` })), cur.title, popActions(st), ["open", "reply", cur.n ? "read" : "unread", "todo", "archive", "web"]);
+    case "preview": return { push: { extension: EXT, palette: "conversation", args: { id: cur.id, peek: true }, title: truncate(cur.title, 32) } };
     case "reply": replying = cur.id; draft = ""; return redrawPop();
     case "cancel": replying = undefined; draft = undefined; return redrawPop();
     case "send": {
@@ -794,7 +846,8 @@ export default {
     conversation: {
       title: "Conversation",
       view: (ctx) => conversationView(ctx),
-      pick: (id, action, ctx) => conversationPick(id, action ?? "send", ctx),
+      pick: (id, action) => conversationPick(id, action ?? "web"),
+      onMessage: (msg, ctx) => conversationMessage(msg, ctx),
     },
     search: {
       title: "Search Wisp",

@@ -142,32 +142,28 @@
     },
     "conversation": {
       "title": "Conversation",
-      "description": "One conversation to read and answer: the messages by day, theirs and yours, photos inline, a voice message's words, reactions, a mail's subject; a message field that sends on Enter, filled with a reply drafted in Wisp; a cursor over the messages to reply to one or react; follows new messages live. Opened bare, the newest in the Inbox.",
+      "description": "One conversation drawn the way its network draws it, to read and answer: WhatsApp, Telegram, Messages, Instagram and X in their bubbles, Slack and GitHub as rows with pictures, mail as a card per message. Links, files and photos open on a click; quotes, reactions, threads, link cards and a voice message's words show; a field sends on Enter, filled with a reply drafted in Wisp. Opens at the newest message and follows new ones live; opened from the popover's Space, it stays unread. Opened bare, the newest in the Inbox.",
       "kind": "view",
       "keys": [
         {
           "keys": "enter",
-          "title": "Send the message"
+          "title": "Send the message (shift+enter breaks the line)"
         },
         {
-          "keys": "cmd+shift+s",
-          "title": "Summarize it (Wisp's model)"
-        },
-        {
-          "keys": "cmd+shift+d",
-          "title": "Suggest a reply into the field"
-        },
-        {
-          "keys": "cmd+up",
-          "title": "The cursor to the previous message (cmd+down the next)"
+          "keys": "up",
+          "title": "With the field empty, walk the messages (down back)"
         },
         {
           "keys": "cmd+r",
-          "title": "Reply to the message under the cursor (cmd+backspace stops)"
+          "title": "Reply to the selected message (r with the field left)"
         },
         {
           "keys": "cmd+shift+e",
-          "title": "React to it"
+          "title": "React to it (1 to 6 picks)"
+        },
+        {
+          "keys": "cmd+l",
+          "title": "Open its link in the browser"
         },
         {
           "keys": "cmd+t",
@@ -195,11 +191,11 @@
         },
         {
           "keys": "cmd+shift+c",
-          "title": "Copy the last message"
+          "title": "Copy the selected message"
         },
         {
           "keys": "cmd+[",
-          "title": "Older messages"
+          "title": "Older messages (or scroll up)"
         }
       ]
     },
@@ -479,11 +475,11 @@
     "features": [
       "Every account Wisp connects (WhatsApp, Gmail, Slack, Telegram, SMS, Instagram, LinkedIn, X) in one list, under Wisp's own sections and views: Inbox, To do, All",
       "Any conversation reached by name from pal's root, and a new message to anyone in Wisp's people, from the account you choose",
-      "A conversation to read and answer inside pal: messages by day, photos inline, reactions, a field that sends on Enter, new messages as they arrive",
+      "A conversation drawn the way its network draws it: WhatsApp's bubbles, Slack's rows, a mail thread's cards; links, files and photos open on a click",
       "A reply drafted in Wisp (yours, or one an agent left) waiting in the field, a voice message's words; reply to one message or react to it",
       "To do, To do tomorrow, Waiting on them, Done and read or unread on a key, over many conversations at once",
       "One bar item: each network's mark and unread count in the bar's own ink, a count under their own badge for the people you gave one in Wisp, To dos that are due; a click on a network opens its tab",
-      "Its popover is the whole inbox, unread first, with a chip per network: open, preview, reply, mark read, To do or done without opening anything",
+      "Its popover is the whole inbox, unread first, with a chip per network: open, preview (it stays unread), reply, mark read, To do or done without opening anything",
       "Wisp's search across every account, with from:, in:, is:unread and dates",
       "Each account's state, the ones that need attention first, on the strip's popover and in Wisp Accounts",
       "Follows Wisp's event stream, so the counts and an open conversation move as messages come in",
@@ -508,11 +504,15 @@
       },
       {
         "file": "3-conversation.png",
-        "caption": "Enter opens the conversation: messages by day, the photo inline, a field that sends on Enter; cmd+t makes it a To do, cmd+e marks it done"
+        "caption": "A conversation drawn the way its network draws it: a WhatsApp group in bubbles with each sender named, a field that sends on Enter; cmd+t makes it a To do, cmd+e marks it done"
       },
       {
         "file": "4-actions.png",
         "caption": "⌘K on a conversation: read or unread, send a message, To do, tomorrow, waiting on them, done, open in Wisp"
+      },
+      {
+        "file": "5-channel.png",
+        "caption": "A Slack channel as Slack draws it: pictures and names, mentions, links that open in the browser"
       },
       {
         "file": "bar-menubar.png",
@@ -522,17 +522,6 @@
       {
         "file": "bar-popover.png",
         "caption": "A click opens every inbox: unread first, then the To dos, then a line per read conversation, one chip per network with something unread; Enter opens, r replies, m marks read, t To do, e done",
-        "kind": "bar",
-        "box": [
-          32,
-          64,
-          840,
-          960
-        ]
-      },
-      {
-        "file": "bar-popover-conversation.png",
-        "caption": "A group conversation in the popover, each sender named, answered without opening pal",
         "kind": "bar",
         "box": [
           32,

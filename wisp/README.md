@@ -50,22 +50,30 @@ it; otherwise a form asks which account to write from (the conversations you
 already have first, then the addresses a new one can start on) and the
 message, sends it (a new conversation through Wisp's compose) and opens it.
 
-**Conversation** (`wisp-conversation`): one conversation to read and answer,
-opened at its newest message: the messages by day, theirs on the left and
-yours on the right, each sender named in a group, photos inline, other
-attachments as a line (a click opens the message in Wisp), reactions, a
-mail's subject. The search row is the message field: type and Enter sends,
-through Wisp's outbox (its undo delay applies). Opening it marks it read, as
-in Wisp (the **Opening reads** setting turns that off). New messages arrive
-as they come. `cmd+[` loads older ones.
+**Conversation** (`wisp-conversation`): one conversation to read and
+answer, drawn the way its network draws it, on a page of its own (a pal
+surface, `surface/`): WhatsApp, Telegram, Messages, Instagram and X in their
+bubbles (the time and ticks inside, a tail on a run, each sender named in a
+group), Slack, GitHub, LinkedIn and the rest as rows with a picture and a
+name, mail as a card per message (the last one open, the rest a line, the
+quoted history cut). Links, files and photos open on a click (a link in the
+browser, a file or photo in Wisp at its message); quotes, reactions counted
+per emoji, a thread's replies, link cards with their picture, mentions and
+the network's markup (bold, italic, code, lists, quotes) show as they do
+there. It opens at the newest message and stays there as messages arrive;
+scrolling up loads older ones.
 
-A reply kept as a draft in Wisp for the conversation (one you started there,
-or one an agent left, named over the field) fills the message field, to edit
-or send; sending it clears the draft in Wisp. A voice message shows its words once
-transcribed; a click on one without them asks for them. `cmd+up` and
-`cmd+down` move a cursor over the messages; `cmd+r` replies to the one under
-it (a line over the field says to whom, `cmd+backspace` or Escape stops),
-`cmd+shift+e` reacts to it.
+The field sends on Enter (Shift+Enter breaks the line) through Wisp's outbox
+(its undo delay applies). Opening reads it, as in Wisp (the **Opening
+reads** setting turns that off); from the popover's Space it opens as a
+preview and stays unread. A reply kept as a draft in Wisp for the
+conversation (yours, or one an agent left, named over the field) fills the
+field; sending it clears the draft in Wisp. With the field empty, ↑ and ↓
+walk the messages (a click selects one): `cmd+r` replies to it, `cmd+shift+e`
+reacts (1 to 6 picks), `cmd+l` opens its link, Enter opens it in Wisp. A
+voice message shows its words once transcribed; a click on one without them
+asks for them. To do, tomorrow, waiting, Done, read or unread and Wisp are
+on the header's buttons and the usual keys (⌘K lists them).
 
 **Search Wisp** (`wisp-search`): Wisp's own search over every account, with
 its language: words as prefixes, `"phrases"`, `-word`, `from:`, `in:slack`,
@@ -103,7 +111,7 @@ the To dos that are due (a badged person's rows wear the badge after the
 name), and the read conversations a line each (the first
 four; `a` shows the rest, up to 40 rows in all, past which `p` opens the
 Inbox palette), and a line per account that needs attention. Enter opens the conversation in the
-popover, Space previews it, `r` replies in a field, `m` marks read (or
+popover, Space previews it (the same page, left unread), `r` replies in a field, `m` marks read (or
 unread), `t` To do, `l` tomorrow, `e` Done, `w` Wisp, `p` the Inbox palette;
 `m`, `t`, `l`, `e` and `w` run over marked rows.
 

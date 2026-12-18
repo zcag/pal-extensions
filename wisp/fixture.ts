@@ -1,8 +1,9 @@
 // Writes test/shots/wisp.json and bar-wisp.json, the store screenshots'
 // fixtures: the inbox listed through the host harness against the Wisp
 // mock (test/wisp-mock.ts, invented people on invented accounts) at the
-// fixed clock, the conversation Enter opens recorded as its effect, the bar
-// item rendered the same way with its popover and the conversation over it.
+// fixed clock, the conversation pages (a WhatsApp chat and a Slack channel)
+// with the page model their `open` answers, the bar item rendered the same
+// way with its popover.
 // `bun run wisp/fixture.ts`, then `make shots EXT=wisp`.
 import { writeFileSync } from "node:fs";
 import { pinClock, settle, writeFixture } from "../.pal/app/scripts/fixture-kit.ts";
@@ -10,7 +11,7 @@ import type { View } from "../.pal/sdk/src/protocol.ts";
 
 // Before the mock and the harness load: the mock dates its messages by the SDK's clock, read once at load.
 pinClock();
-const { ADA, FAMILY, TOKEN, WispMock } = await import("../test/wisp-mock.ts");
+const { FAMILY, RELEASES, TOKEN, WispMock } = await import("../test/wisp-mock.ts");
 const { Host } = await import("../.pal/host/test/harness.ts");
 
 const mock = new WispMock();
@@ -21,16 +22,23 @@ try {
   const meta = (name: string) => p.find((x) => x.name === name)!;
   const items = await host.list("wisp", "inbox");
   const details = Object.fromEntries(await Promise.all(items.slice(0, 3).map(async (r) => [r.id, await host.detail("wisp", "inbox", r.id)])));
-  const chat = await host.request<View>("view", { extension: "wisp", palette: "conversation", args: { id: ADA } });
+  const conversation = async (id: number) => {
+    const args = { id };
+    const view = await host.request<View>("view", { extension: "wisp", palette: "conversation", args });
+    const open = await host.surfaceSend("wisp", "conversation", { op: "open" }, args);
+    return { title: meta("conversation").title, icon: meta("conversation").icon, view: "view", tree: view, surface: { send: [{ msg: { op: "open" }, reply: open }] } };
+  };
   const fixture = {
     palettes: {
       inbox: { title: meta("inbox").title, icon: meta("inbox").icon, live: true, placeholder: meta("inbox").placeholder, filters: meta("inbox").filters, items, details },
+      chat: await conversation(FAMILY),
+      channel: await conversation(RELEASES),
     },
-    effects: { [`inbox/${ADA}:open`]: { view: chat } },
     shots: {
       "1-list": { palette: "inbox", keys: ["wait:300"], caption: "Every account's inbox in one list, under Wisp's sections: the picture, the last line, the unread count in the network's colour, a To do that is due" },
       "2-detail": { palette: "inbox", keys: ["down", "down", "down", "cmd+i", "wait:400"], caption: "The pane: the latest messages of the conversation, its account and what is unread" },
-      "3-conversation": { palette: "inbox", keys: ["down", "enter", "wait:400"], caption: "Enter opens the conversation: messages by day, the photo inline, a field that sends on Enter; cmd+t makes it a To do, cmd+e marks it done" },
+      "3-conversation": { palette: "chat", keys: ["wait:600"], caption: "A conversation drawn the way its network draws it: a WhatsApp group in bubbles with each sender named, a field that sends on Enter; cmd+t makes it a To do, cmd+e marks it done" },
+      "5-channel": { palette: "channel", keys: ["wait:600"], caption: "A Slack channel as Slack draws it: pictures and names, mentions, links that open in the browser" },
       "4-actions": { palette: "inbox", keys: ["cmd+k", "wait:300"], caption: "⌘K on a conversation: read or unread, send a message, To do, tomorrow, waiting on them, done, open in Wisp" },
     },
   };
@@ -40,16 +48,13 @@ try {
 
   const item = await host.render("wisp", "inbox", { reason: "cli" });
   const view = (item.menu as { view: View }).view;
-  const popChat = await host.request<View>("view", { extension: "wisp", palette: "conversation", args: { id: FAMILY }, compact: true });
   const bar = {
     key: "wisp/inbox",
     title: "Inbox",
     item: { ...item, menu: { view } },
-    states: [{ id: "conversation", item: { menu: { view: popChat } } }],
     shots: {
       "menubar": { target: "menubar", caption: "On the menu bar: each network's glyph with its unread count, the To dos that are due" },
       "popover": { target: "menubar", popover: true, caption: "A click opens every inbox: unread first, then the To dos, then a line per read conversation, one chip per network with something unread; Enter opens, r replies, m marks read, t To do, e done" },
-      "popover-conversation": { target: "menubar", popover: true, state: "conversation", caption: "A group conversation in the popover, each sender named, answered without opening pal" },
       "sketchybar": { target: "sketchybar", caption: "On sketchybar: the same counts, each network in its colour and the @ in red" },
     },
   };

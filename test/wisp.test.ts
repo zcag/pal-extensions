@@ -1,14 +1,15 @@
-// wisp: view.ts's popover and chat.ts's conversation from made-up rows
-// (tabs, sections, the field, the budget), then the extension through the
-// harness against wisp-mock.ts: the inbox palette's views and its writes,
-// the pane, the conversation (read on open, send, the field put back,
-// photos inline; a reply left as a draft in the field, a reply
-// to one message, a reaction, a transcript), Conversations and New Message,
+// wisp: view.ts's popover from made-up rows (tabs, sections, the field),
+// the conversation page's model (thread.ts, rich.ts), then the extension
+// through the harness against wisp-mock.ts: the inbox palette's views and
+// its writes, the pane, the conversation page (read on open unless a
+// preview, send with a reply, older, To do, a reaction, a transcript posted
+// when it comes, a reply left as a draft), Conversations and New Message,
 // search, accounts, the bar's strip per network, account
 // or in all with a due To do and the for-you fact, its popover keys, the
 // stream redrawing it, the links, and a refused token or no server.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { render as renderChat, BUDGET, type ChatState } from "../wisp/chat.ts";
+import { page as threadPage, type Page } from "../wisp/thread.ts";
+import { blocks } from "../wisp/rich.ts";
 import { MAX_ROWS, READ_SHOWN, render as renderPopover, visible, type PopRow, type PopState } from "../wisp/view.ts";
 import type { Item, View, ViewNode } from "../.pal/sdk/src/protocol.ts";
 import { checkView } from "../.pal/sdk/src/view.ts";
@@ -71,24 +72,25 @@ describe("wisp views", () => {
     expect(texts(every)).toEqual(expect.arrayContaining([`${300 - MAX_ROWS} more`, "pal"]));
   });
 
-  test("conversation: a line per day, theirs and yours, a group's senders, the photo inline, the field where sending is allowed, the budget from the newest back", () => {
+  test("conversation page: the network's look, days and runs, the quote, reactions counted, the photo, a voice message asking for its words; the text's links, mentions and markup", () => {
     const c = conversations().find((x) => x.id === ADA)!;
-    const st = (o: Partial<ChatState> = {}): View => checkView(renderChat({ c, account: "WhatsApp", network: { name: "WhatsApp", glyph: "w", color: "green" }, messages: messages()[ADA], images: { 9001: "data:image/png;base64,AA==" }, senders: {}, more: true, canSend: true, canUnread: true, now: T0, ...o }));
-    const v = st();
-    expect(texts(v)).toEqual(expect.arrayContaining(["Ada Lindqvist", "Yesterday", "Today", "Are we still on for tonight?", "👍", "Older messages: cmd+["]));
-    expect(nodes(v.tree).some((n) => n.type === "badge" && n.text === "2 unread")).toBe(true);
-    expect(nodes(v.tree).some((n) => n.type === "image" && n.src.startsWith("data:image/png") && n.action === "attachment:9001")).toBe(true);
-    expect(v.input).toEqual({ placeholder: "Message Ada Lindqvist", submit: "send" });
-    expect(ids(v)).toEqual(["send", "todo", "later", "waiting", "archive", "read", "web", "copy-last", "older", "prev-message", "next-message", "reply-to", "react"]);
-    expect(st({ canSend: false }).input).toBeUndefined();
-    const fam = conversations().find((x) => x.id === FAMILY)!;
-    expect(texts(st({ c: fam, messages: messages()[FAMILY] })).filter((t) => t === "Mum" || t === "Tom")).toEqual(["Mum", "Tom", "Mum", "Tom"]);
-    // A voice message without its words asks for them on a click.
-    expect(nodes(st({ c: fam, messages: messages()[FAMILY] }).tree).some((n) => n.action === "transcribe:14")).toBe(true);
-    const long = Array.from({ length: 900 }, (_, i) => ({ ...messages()[ADA][2], id: 1000 + i, text: `message ${i}` }));
-    const cut = st({ messages: long });
-    expect(nodes(cut.tree).length).toBeLessThan(BUDGET + 80);
-    expect(texts(cut)).toContain("message 899");
+    const p = threadPage({ c, messages: messages()[ADA], account: "WhatsApp", network: { name: "WhatsApp" }, canSend: true, canUnread: true, more: true, now: T0, faces: {}, photos: { 9001: "data:image/png;base64,AA==" }, cardImages: {} });
+    expect([p.skin, p.placeholder, p.unread, p.more]).toEqual(["whatsapp", "Type a message", 2, true]);
+    expect(p.messages.map((m) => m.day)).toEqual(["Yesterday", undefined, "Today", undefined]);
+    expect(p.messages.map((m) => [m.first, m.last])).toEqual([[true, true], [true, true], [true, false], [false, true]]);
+    expect(p.messages[3].quote).toEqual({ who: "Ada Lindqvist", text: "I will", id: 3 });
+    expect(p.messages[3].blocks[0]).toEqual({ kind: "p", parts: [{ t: "Are we still on for tonight? Menu: " }, { t: "bistro.example/menu", href: "https://bistro.example/menu" }] });
+    expect(p.messages[1]).toMatchObject({ fromMe: true, who: "You", status: "read", reactions: [{ emoji: "👍", n: 1, mine: false, who: "Ada Lindqvist" }] });
+    expect(p.messages[0].files).toEqual([{ id: 9001, kind: "image", name: "notes.png", image: "data:image/png;base64,AA==" }]);
+    const fam = threadPage({ c: conversations().find((x) => x.id === FAMILY)!, messages: messages()[FAMILY], account: "WhatsApp", network: { name: "WhatsApp" }, canSend: true, canUnread: true, more: false, now: T0, faces: {}, photos: {}, cardImages: {} });
+    expect(fam.group).toBe(true);
+    expect(fam.messages[3].files[0]).toMatchObject({ kind: "voice", ask: true });
+    expect(threadPage({ c: { ...c, channel: "slack" }, messages: [], account: "Acme", network: { name: "Slack" }, canSend: true, canUnread: false, more: false, now: T0, faces: {}, photos: {}, cardImages: {} }).skin).toBe("slack");
+    expect(blocks("hey @Ana, *bold* _it_ `x` see Docs (https://docs.example/d/1)\n• one", [{ text: "@Ana", me: true }])).toEqual([
+      { kind: "p", parts: [{ t: "hey " }, { t: "@Ana", mention: "me" }, { t: ", " }, { t: "bold", b: true }, { t: " " }, { t: "it", i: true }, { t: " " }, { t: "x", code: true }, { t: " see Docs " }, { t: "docs.example/d/1", href: "https://docs.example/d/1" }] },
+      { kind: "li", parts: [{ t: "one" }] },
+    ]);
+    expect(blocks("<!-- bot -->**Ok** <code>a_b</code>", [], "markdown")).toEqual([{ kind: "p", parts: [{ t: "Ok", b: true }, { t: " " }, { t: "a_b", code: true }] }]);
   });
 });
 
@@ -149,54 +151,44 @@ describe("wisp", () => {
     expect(await host.pick(X, "inbox", String(ADA), "web", { ids: [String(ADA), String(Q4)] })).toEqual({ open: [`${mock.url}/all/${ADA}`, `${mock.url}/all/${Q4}`] });
   });
 
-  test("conversation: opening reads it; the photo inline; a message sent and the field put back; older messages; To do and done redraw it", async () => {
+  const send = (msg: Record<string, unknown>, id = ADA, peek = false) => host.surfaceSend(X, "conversation", msg, { id, ...(peek && { peek: true }) }) as Promise<{ page?: Page; note?: string; error?: string }>;
+
+  test("conversation: the level is the page; opening reads it (a preview does not); send with a reply; older; To do; Wisp on a key", async () => {
     mock.reset();
-    host.viewShown(X, { palette: "conversation" }, String(ADA));
     const v = await view({ id: ADA });
-    expect(v.title).toBe("Ada Lindqvist");
-    expect(nodes(v.tree).some((n) => n.type === "image" && n.action === "attachment:9001")).toBe(true);
+    expect([v.title, v.tree]).toEqual(["Ada Lindqvist", { type: "surface", src: "surface/index.html" }]);
+    expect(v.actions.slice(0, 6).map((a) => a.id)).toEqual(["web", "todo", "later", "waiting", "archive", "read"]);
+    checkView(v);
+    const peek = await send({ op: "open" }, ADA, true);
+    expect(peek.page!.peek).toBe(true);
+    expect(mock.posted(`/api/v1/conversations/${ADA}/read`)).toHaveLength(0);
+    const open = await send({ op: "open" });
+    expect(open.page!.messages.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+    expect(open.page!.messages[0].files[0].image).toStartWith("data:image/");
     await host.until(() => mock.posted(`/api/v1/conversations/${ADA}/read`).length === 1);
-    const r = await host.pick(X, "conversation", String(ADA), "send", { values: { input: "see you at 8" } });
-    expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: "see you at 8" });
-    expect((r.view as View).input).toBeUndefined();
-    expect(texts(r.view as View)).toContain("see you at 8");
-    expect((await host.nextViewUpdate(X, { palette: "conversation" }, (u) => !!(u.spec as View).input)).spec).toMatchObject({ input: { submit: "send" } });
-    await host.pick(X, "conversation", String(ADA), "older");
-    expect(mock.calls.some((c) => c.path === `/api/v1/conversations/${ADA}/messages`)).toBe(true);
-    const todo = await host.pick(X, "conversation", String(ADA), "todo");
-    expect(todo).toMatchObject({ hud: "To do: Ada Lindqvist" });
-    expect(nodes((todo.view as View).tree).some((n) => n.type === "badge" && n.text === "To do")).toBe(true);
-    expect(await host.pick(X, "conversation", String(ADA), "attachment:9001")).toEqual({ open: `${mock.url}/all/${ADA}?m=1` });
-    // SMS here may not send: no field, and a bare open is the newest in the inbox.
-    expect((await view({ id: KARGO })).input).toBeUndefined();
+    const sent = await send({ op: "send", text: "see you at 8", replyTo: 3 });
+    expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: "see you at 8", replyTo: 3 });
+    expect(sent.page!.messages.at(-1)!.blocks[0]).toMatchObject({ parts: [{ t: "see you at 8" }] });
+    await send({ op: "older" });
+    expect(await send({ op: "act", id: "todo" })).toMatchObject({ note: "To do", page: { badges: [{ text: "To do", tone: "todo" }] } });
+    expect(await send({ op: "act", id: "nope" })).toEqual({ error: "No action nope" });
+    expect(await host.pick(X, "conversation", String(ADA), "web")).toEqual({ open: `${mock.url}/all/${ADA}` });
+    expect((await send({ op: "open" }, KARGO)).page!.canSend).toBe(false);
     expect((await view()).id).toBe(String(ADA));
   });
 
-  test("conversation extras: a reply left as a draft in the field, a reply to one message, a reaction, a voice message's words", async () => {
+  test("conversation extras: a reply left as a draft, a reaction, a voice message's words posted when they come", async () => {
     mock.reset();
     mock.drafts = [{ id: 1, conversationId: ADA, text: DRAFT, by: "helper" }];
-    host.viewShown(X, { palette: "conversation" }, String(ADA));
-    const v = await view({ id: ADA });
-    expect(v.input?.value).toBe(DRAFT);
-    expect(texts(v)).toContain("Drafted by helper: read it before you send");
-    // The cursor on Ada's first message, a reply to it, sent with replyTo; the draft goes with the send.
-    await host.pick(X, "conversation", String(ADA), "prev-message");
-    const back = await host.pick(X, "conversation", String(ADA), "prev-message");
-    expect(nodes((back.view as View).tree).find((n) => n.selected)!.key).toBe("m3");
-    const r = await host.pick(X, "conversation", String(ADA), "reply-to");
-    expect((r.view as View).input).toMatchObject({ placeholder: "Reply to Ada Lindqvist", cancel: "cancel-reply" });
-    expect(texts(r.view as View)).toContain("Replying to Ada Lindqvist: I will");
-    await host.pick(X, "conversation", String(ADA), "send", { values: { input: DRAFT } });
-    expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: DRAFT, replyTo: 3 });
+    expect((await send({ op: "open" })).page!.draft).toEqual({ text: DRAFT, by: "helper" });
+    await send({ op: "send", text: DRAFT });
     expect(mock.drafts).toEqual([]);
-    // A reaction through its form; a voice message transcribed and drawn.
-    expect((await host.pick(X, "conversation", String(ADA), "react")).form!.fields[0].id).toBe("emoji");
-    expect(await host.pick(X, "conversation", String(ADA), "react-send", { values: { emoji: "❤️" } })).toMatchObject({ toast: { title: "Reacted ❤️" } });
+    expect(await send({ op: "react", id: 4, emoji: "❤️" })).toMatchObject({ note: "Reacted ❤️" });
     expect(mock.posted("/api/v1/messages/4/react")[0].body).toEqual({ emoji: "❤️" });
     host.viewShown(X, { palette: "conversation" }, String(FAMILY));
-    await view({ id: FAMILY });
-    expect(await host.pick(X, "conversation", String(FAMILY), "transcribe:14")).toMatchObject({ hud: "Transcribing" });
-    await host.advanceUntil(2000, () => host.viewUpdates(X, { palette: "conversation" }).some((u) => texts(u.spec as View).includes("“Running ten minutes late, start without me”")), "the transcript");
+    await send({ op: "open" }, FAMILY);
+    expect(await send({ op: "transcribe", id: 14 }, FAMILY)).toMatchObject({ note: "Transcribing" });
+    await host.advanceUntil(2000, () => host.surfacePosts(X, "conversation").some((m) => (m.data as { page?: Page })?.page?.messages.some((x) => x.transcript === "Running ten minutes late, start without me")), "the transcript");
   });
 
   test("Conversations by name; New Message: a person with a conversation opens it, one without gets the form, sent through compose", async () => {

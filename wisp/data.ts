@@ -5,6 +5,7 @@
 // strip counts by, and the formatting of times and lines.
 import { clock, dayName, mdEscape, now, oneLine, type TagColor, type TileColorName } from "@zcag/pal";
 import * as api from "./api.ts";
+import { shortUrl } from "./rich.ts";
 import type { Account, AccountCounts, Badge, Channel, Conversation, Counts, Message, Split, View } from "./api.ts";
 
 /** Glyphs from the bundled Nerd Font's `md-` set. */
@@ -219,13 +220,24 @@ export function preview(c: Conversation): string {
 }
 
 /** The pane: the latest messages as a conversation, each `**who** · time` over its text, a fetched photo drawn in place of its label. */
+/** A message's text as Markdown with its links clickable: a url drawn short, Wisp's `label (url)` as the label linked. */
+function linked(text: string): string {
+  let out = "", last = 0;
+  for (const m of text.matchAll(/ ?\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)'’”])/g)) {
+    const url = m[1] ?? m[2];
+    out += mdEscape(text.slice(last, m.index)) + `${m[1] && m[0].startsWith(" ") ? " " : ""}[${mdEscape(shortUrl(url))}](${url.replace(/\)/g, "%29")})`;
+    last = m.index + m[0].length;
+  }
+  return out + mdEscape(text.slice(last));
+}
+
 export function markdown(msgs: Message[], images: Record<number, string> = {}): string {
   return msgs.map((m) => {
     const who = m.fromMe ? "You" : m.sender.name || "Them";
     const head = `**${mdEscape(who)}** · ${short(m.sentAt)}`;
     const subject = m.subject ? `\n\n_${mdEscape(m.subject)}_` : "";
     const media = m.attachments.map((a) => images[a.id] ? `![${mdEscape(a.filename ?? LABEL[a.kind] ?? "Photo")}](${images[a.id]})` : `_[${LABEL[a.kind] ?? "File"}${a.filename ? `: ${mdEscape(a.filename)}` : ""}]_`).join(" ");
-    const text = m.deleted ? "_Deleted_" : mdEscape((m.text ?? "").trim().slice(0, 2000));
+    const text = m.deleted ? "_Deleted_" : linked((m.text ?? "").trim().slice(0, 2000));
     const reacts = m.reactions.length ? `\n\n${m.reactions.map((r) => r.emoji).join(" ")}` : "";
     return `${head}${subject}\n\n${[text, media].filter(Boolean).join("\n\n")}${reacts}`;
   }).join("\n\n");
