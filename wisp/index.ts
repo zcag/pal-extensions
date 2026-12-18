@@ -11,7 +11,7 @@
 // strip, and its popover (view.ts) is the whole inbox behind tabs. The
 // event stream (live.ts) redraws the bar and an open conversation as
 // messages arrive.
-import { bar, errorMessage, failed, hint, now, settings, state, surface, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View } from "@zcag/pal";
+import { bar, errorMessage, failed, hint, now, settings, state, surface, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View, type ViewNode } from "@zcag/pal";
 import * as api from "./api.ts";
 import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures, log, picture, webUrl, type Account, type Conversation, type Counts, type Message, type Person, type Split } from "./api.ts";
 import { cardImageUrls, page, type Page } from "./thread.ts";
@@ -380,6 +380,8 @@ type Open = {
   faces: Record<string, string>; photos: Record<number, string>; cardImages: Record<string, string>;
   /** Opened to look, not to read: a preview leaves it unread. */
   peek?: boolean;
+  /** Open in the bar's popover. */
+  compact?: boolean;
   /** Asked this open: a message whose transcript is on its way. */
   transcribing?: number; poll?: ReturnType<typeof setTimeout>; rounds?: number;
 };
@@ -447,9 +449,14 @@ function conversationActions(c?: Conversation, canSendHere = false): Action[] {
   ];
 }
 
-async function conversationLevel(id: number, c?: Conversation): Promise<View> {
+/** The page's height in the bar's popover, which is as tall as its content and a page has none of its own. */
+const POPOVER_PAGE_H = 560;
+const PAGE: ViewNode = { type: "surface", src: "surface/index.html" };
+
+async function conversationLevel(id: number, c?: Conversation, compact?: boolean): Promise<View> {
   const send = !!c && canSend(await accountMap(), c);
-  return { title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions", tree: { type: "surface", src: "surface/index.html" }, actions: conversationActions(c, send) };
+  const tree: ViewNode = compact ? { type: "stack", direction: "column", height: POPOVER_PAGE_H, children: [PAGE] } : PAGE;
+  return { title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions", tree, actions: conversationActions(c, send) };
 }
 
 async function conversationView(ctx?: Ctx): Promise<View> {
@@ -457,7 +464,8 @@ async function conversationView(ctx?: Ctx): Promise<View> {
   const id = idOf(ctx) ?? (await list("inbox").catch(() => [] as Conversation[]))[0]?.id;
   if (!id) return { title: "Wisp", id: "none", keys: "actions", tree: { type: "text", value: "Nothing to open: the inbox is empty", style: "muted", size: "sm" }, actions: [{ id: "web", title: "Open Wisp", shortcut: "cmd+o" }] };
   const o = openOf(id, ctx);
-  return conversationLevel(id, o.c ?? (await one(id).catch(() => undefined)));
+  o.compact = !!ctx?.compact;
+  return conversationLevel(id, o.c ?? (await one(id).catch(() => undefined)), o.compact);
 }
 
 /** Opening is reading, as in Wisp: once per open, unless it is a preview or the setting says not to. */
@@ -479,7 +487,7 @@ async function redrawOpen(id: number, refetch = false) {
   if (!liveView.open().some((ev) => ev.extension === EXT && ev.palette === "conversation" && ev.id === String(id))) return;
   const target = { palette: "conversation", id: String(id) };
   surface.post({ op: "page", page: await pageOf(o) }, target).catch(() => {});
-  liveView.update(await conversationLevel(id, o.c), target).catch(() => {});
+  liveView.update(await conversationLevel(id, o.c, o.compact), target).catch(() => {});
 }
 
 /** While Wisp transcribes a message the page asked for, ask again every POLL_MS and draw its words when they come. */
@@ -525,7 +533,7 @@ async function conversationMessage(raw: unknown, ctx?: Ctx): Promise<PageReply> 
       hook();
       try { await load(o); } catch (e) { o.problem = problemOf(e); }
       readOnOpen(o);
-      if (o.c) liveView.update(await conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
+      if (o.c) liveView.update(await conversationLevel(id, o.c, o.compact), { palette: "conversation", id: String(id) }).catch(() => {});
       return fresh();
     case "older":
       if (!o.next) return fresh();
@@ -547,7 +555,7 @@ async function conversationMessage(raw: unknown, ctx?: Ctx): Promise<PageReply> 
       if (r.toast) return { error: [r.toast.title, r.toast.message].filter(Boolean).join(": ") };
       if (action === "unread") o.readSent = true;
       try { await load(o); } catch { /* keep what is shown */ }
-      liveView.update(await conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
+      liveView.update(await conversationLevel(id, o.c, o.compact), { palette: "conversation", id: String(id) }).catch(() => {});
       return fresh({ note: DONE[action === "todo" && r.hud?.startsWith(DONE["clear-todo"]) ? "clear-todo" : action] });
     }
     case "react": {

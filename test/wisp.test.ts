@@ -159,6 +159,8 @@ describe("wisp", () => {
     expect([v.title, v.tree]).toEqual(["Ada Lindqvist", { type: "surface", src: "surface/index.html" }]);
     expect(v.actions.slice(0, 7).map((a) => a.id)).toEqual(["send", "web", "todo", "later", "waiting", "archive", "read"]);
     checkView(v);
+    // In the bar's popover, which is as tall as its content, the page gets a height of its own.
+    expect((await host.request<View>("view", { extension: X, palette: "conversation", args: { id: ADA }, compact: true })).tree).toMatchObject({ type: "stack", height: 560, children: [{ type: "surface" }] });
     const peek = await send({ op: "open" }, ADA, true);
     expect(peek.page!.peek).toBe(true);
     expect(mock.posted(`/api/v1/conversations/${ADA}/read`)).toHaveLength(0);
