@@ -157,7 +157,7 @@ describe("wisp", () => {
     mock.reset();
     const v = await view({ id: ADA });
     expect([v.title, v.tree]).toEqual(["Ada Lindqvist", { type: "surface", src: "surface/index.html" }]);
-    expect(v.actions.slice(0, 6).map((a) => a.id)).toEqual(["web", "todo", "later", "waiting", "archive", "read"]);
+    expect(v.actions.slice(0, 7).map((a) => a.id)).toEqual(["send", "web", "todo", "later", "waiting", "archive", "read"]);
     checkView(v);
     const peek = await send({ op: "open" }, ADA, true);
     expect(peek.page!.peek).toBe(true);

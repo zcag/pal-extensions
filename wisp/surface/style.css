@@ -53,7 +53,7 @@ img { display: block; }
 .badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .badge.todo { background: color-mix(in srgb, #f5a524 20%, transparent); color: #b26b00; }
 .badge.done { background: var(--sunken); color: var(--muted); }
-.badge.unread { background: color-mix(in srgb, var(--brand) 18%, transparent); color: color-mix(in srgb, var(--brand) 80%, var(--fg)); }
+.badge.unread { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--fg); }
 :root[data-theme="dark"] .badge.todo { color: #f5c26b; }
 .hacts { display: flex; gap: 2px; flex: none; }
 .hacts button { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); }
@@ -160,6 +160,10 @@ body:is(.skin-whatsapp, .skin-telegram, .skin-sms, .skin-instagram, .skin-x) .ms
 .msg.out .text { --meta-w: 70px; }
 .meta { float: right; margin: 6px 0 -4px 10px; font-size: 11px; color: var(--meta); display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; position: relative; top: 2px; user-select: none; }
 .msg.out .meta { color: var(--out-meta); }
+.metarow { display: flex; justify-content: flex-end; }
+.metarow .meta { float: none; margin: 2px 0 -2px; top: 0; }
+.bubble.media .metarow { position: absolute; right: 8px; bottom: 6px; }
+.bubble.media .metarow .meta { background: rgba(0, 0, 0, .45); color: #fff; padding: 2px 7px; border-radius: 9px; margin: 0; top: 0; line-height: 15px; }
 .tick { width: 16px; height: 16px; }
 .tick.read { color: #53bdeb; }
 .tick.failed { color: #e5484d; font-weight: 800; }

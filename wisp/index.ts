@@ -427,9 +427,10 @@ async function pageOf(o: Open): Promise<Page> {
   });
 }
 
-function conversationActions(c?: Conversation): Action[] {
+function conversationActions(c?: Conversation, canSendHere = false): Action[] {
   const todo = !!c && isTodo(c);
   return [
+    ...(canSendHere ? [{ id: "send", title: "Send" }] : []),
     { id: "web", title: "Open in Wisp", shortcut: "cmd+o" },
     { id: "todo", title: todo ? "Clear the To do" : "To do", shortcut: "cmd+t" },
     { id: "later", title: "To do tomorrow morning", shortcut: "cmd+shift+t" },
@@ -446,10 +447,10 @@ function conversationActions(c?: Conversation): Action[] {
   ];
 }
 
-const conversationLevel = (id: number, c?: Pick<Conversation, "title"> & Partial<Conversation>): View => ({
-  title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions",
-  tree: { type: "surface", src: "surface/index.html" }, actions: conversationActions(c as Conversation | undefined),
-});
+async function conversationLevel(id: number, c?: Conversation): Promise<View> {
+  const send = !!c && canSend(await accountMap(), c);
+  return { title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions", tree: { type: "surface", src: "surface/index.html" }, actions: conversationActions(c, send) };
+}
 
 async function conversationView(ctx?: Ctx): Promise<View> {
   hook();
@@ -478,7 +479,7 @@ async function redrawOpen(id: number, refetch = false) {
   if (!liveView.open().some((ev) => ev.extension === EXT && ev.palette === "conversation" && ev.id === String(id))) return;
   const target = { palette: "conversation", id: String(id) };
   surface.post({ op: "page", page: await pageOf(o) }, target).catch(() => {});
-  liveView.update(conversationLevel(id, o.c), target).catch(() => {});
+  liveView.update(await conversationLevel(id, o.c), target).catch(() => {});
 }
 
 /** While Wisp transcribes a message the page asked for, ask again every POLL_MS and draw its words when they come. */
@@ -524,7 +525,7 @@ async function conversationMessage(raw: unknown, ctx?: Ctx): Promise<PageReply> 
       hook();
       try { await load(o); } catch (e) { o.problem = problemOf(e); }
       readOnOpen(o);
-      if (o.c) liveView.update(conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
+      if (o.c) liveView.update(await conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
       return fresh();
     case "older":
       if (!o.next) return fresh();
@@ -546,7 +547,7 @@ async function conversationMessage(raw: unknown, ctx?: Ctx): Promise<PageReply> 
       if (r.toast) return { error: [r.toast.title, r.toast.message].filter(Boolean).join(": ") };
       if (action === "unread") o.readSent = true;
       try { await load(o); } catch { /* keep what is shown */ }
-      liveView.update(conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
+      liveView.update(await conversationLevel(id, o.c), { palette: "conversation", id: String(id) }).catch(() => {});
       return fresh({ note: DONE[action === "todo" && r.hud?.startsWith(DONE["clear-todo"]) ? "clear-todo" : action] });
     }
     case "react": {
@@ -580,6 +581,7 @@ async function conversationMessage(raw: unknown, ctx?: Ctx): Promise<PageReply> 
 async function conversationPick(viewId: string, action: string): Promise<Effect> {
   const id = Number(viewId);
   if (action === "web" || !Number.isFinite(id)) return { open: webUrl(Number.isFinite(id) ? id : undefined) };
+  if (!DONE[action]) return { keep: true };
   const r = await writeAll([id], action);
   if (!r.toast) await redrawOpen(id, true);
   return r;

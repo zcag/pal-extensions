@@ -163,7 +163,7 @@ function bubble(m: PageMessage): string {
   const text = inside && !m.big ? withSpacer(textOf(m), m) : textOf(m);
   const content = m.big
     ? `<div class="big">${textOf(m)}${inside ? meta : ""}</div>`
-    : `<div class="bubble${hasMedia ? " media" : ""}">${name}${m.forwarded ? '<div class="fwd">Forwarded</div>' : ""}${quote(m)}${photos(m)}<div class="text">${text}${inside ? meta : ""}</div>${m.transcript ? `<div class="transcript">“${esc(m.transcript)}”</div>` : ""}${files(m)}${cards(m)}</div>`;
+    : `<div class="bubble${hasMedia ? " media" : ""}">${name}${m.forwarded ? '<div class="fwd">Forwarded</div>' : ""}${quote(m)}${photos(m)}${m.blocks.length || m.deleted ? `<div class="text">${text}${inside ? meta : ""}</div>` : ""}${m.transcript ? `<div class="transcript">“${esc(m.transcript)}”</div>` : ""}${files(m)}${cards(m)}${inside && !m.blocks.length && !m.deleted ? `<div class="metarow">${meta}</div>` : ""}</div>`;
   const showFace = p.group && !m.fromMe;
   const faceAt = p.skin === "whatsapp" ? m.first : m.last;
   return `<div class="msg ${m.fromMe ? "out" : "in"}${m.first ? " first" : ""}${m.last ? " last" : ""}${m.big ? " bigm" : ""}" data-id="${m.id}">
@@ -357,6 +357,7 @@ async function react(emoji: string) {
 
 function run(action: string) {
   switch (action) {
+    case "send": return void send();
     case "reply-to": return startReply();
     case "react": return startReact();
     case "cancel-reply": replyTo = undefined; return composer();
