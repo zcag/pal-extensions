@@ -61,7 +61,7 @@ export type Page<T> = { next?: string } & T;
 export type Person = { id: number; name: string; avatar?: string; channels: Channel[]; lastMessageAt?: string; lastPreview?: string; lastFromMe: boolean; unread: number };
 export type Reach = { accountId: number; channel: Channel; account: string; address: string; conversationId?: number; canSend: boolean };
 /** An unsent reply kept in Wisp: the user's own, or one an agent left (`by`). */
-export type Draft = { id: number; conversationId?: number; text: string; by?: string; inThread?: string };
+export type Draft = { id: number; conversationId?: number; text: string; by?: string; inThread?: string; edits?: number };
 export type Hit = { conversationId: number; conversationTitle: string; channel: Channel; message: Message };
 export type View = "inbox" | "todo" | "all";
 
@@ -133,8 +133,8 @@ export const archive = (id: number, network = true) => request<void>("POST", `/a
 export const people = async (q: string, limit = 30) => (await request<{ people: Person[] }>("GET", "/api/v1/people", { q, limit })).people;
 export const person = (id: number) => request<Person & { reach: Reach[] }>("GET", `/api/v1/people/${id}`);
 export const compose = (accountId: number, to: string, text: string) => request<{ conversationId?: number; message?: Message }>("POST", "/api/v1/compose", undefined, { accountId, to: [to], text });
-/** The conversation's reply draft (not one in a thread), if it has one. */
-export const draftOf = async (id: number) => (await request<Draft[]>("GET", "/api/v1/drafts", { conversation: id })).find((d) => !d.inThread && d.text);
+/** The conversation's reply draft (not one in a thread, nor an edit of a sent message), if it has one. */
+export const draftOf = async (id: number) => (await request<Draft[]>("GET", "/api/v1/drafts", { conversation: id })).find((d) => !d.inThread && !d.edits && d.text);
 export const transcribe = (message: number) => request<void>("POST", `/api/v1/messages/${message}/transcribe`);
 export const react = (message: number, emoji: string) => request<void>("POST", `/api/v1/messages/${message}/react`, undefined, { emoji });
 export const unreact = (message: number, emoji: string) => request<void>("DELETE", `/api/v1/messages/${message}/react`, { emoji });
