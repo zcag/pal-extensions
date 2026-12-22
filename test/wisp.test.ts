@@ -259,7 +259,7 @@ describe("wisp", () => {
     expect(one.segments!.map((s) => [s.id, s.text, s.icon])).toEqual([["badge:person:101", "1", expect.anything()], ["all", "3", undefined], ["todo", "1", expect.any(String)]]);
     expect(one.icon).toBeDefined();
     await host.render(X, "inbox", { reason: "every", settings: {} });
-    // The popover: a tab to WhatsApp, its unread first (Ada, then Family before the read Tom), mark read (Ada stays, read, and the cursor takes Family, now first unread), the reply field and a send.
+    // The popover: a tab to WhatsApp, its unread first (Ada, then Family before the read Tom), mark read (Ada stays, read, and the cursor takes Family, now first unread), Done, the reply field and a send.
     expect(texts((await host.barAction(X, "inbox", "tab:whatsapp", ctx)).view as View)).not.toContain("Q4 plan");
     expect(await host.barAction(X, "inbox", "open", ctx)).toMatchObject({ push: { palette: "conversation", args: { id: ADA } } });
     // A fetch asked before the mark, landing after Wisp answered it, does not bring Ada back as unread.
@@ -274,10 +274,25 @@ describe("wisp", () => {
     await host.until(() => mock.posted(`/api/v1/conversations/${ADA}/read`).length > 0);
     release();
     mock.hold = undefined;
-    expect((((await stale).menu as { view: View }).view).title).toBe("4 unread · 1 to do");
-    expect((await host.barAction(X, "inbox", "reply", ctx)).view).toMatchObject({ input: { placeholder: "Message Family" } });
+    const old = await stale;
+    expect(((old.menu as { view: View }).view).title).toBe("4 unread · 1 to do");
+    expect(old.segments!.map((s) => s.id)).toEqual(["whatsapp", "gmail", "sms", "todo"]);
+    // Nor does a redraw that had its rows before the mark and was still waiting on the To dos.
+    mock.hold = new Promise((r) => { release = r; });
+    mock.holdView = "todo";
+    const todos = () => mock.calls.filter((c) => c.query?.includes("view=todo")).length;
+    const asked = todos();
+    mock.emit("message.new", { conversationId: KARGO, accountId: 5, channel: "sms", sender: "KARGO", conversationTitle: "KARGO" });
+    await host.until(() => todos() > asked);
+    expect((await host.barAction(X, "inbox", "archive", ctx)).view).toMatchObject({ title: "3 unread · 1 to do" });
+    const redraw = host.nextUpdate(X, "inbox");
+    release();
+    mock.hold = undefined;
+    expect((((await redraw).menu as { view: View }).view).title).toBe("3 unread · 1 to do");
+    // Family done and WhatsApp's Unread empty, the cursor is on its first read row.
+    expect((await host.barAction(X, "inbox", "reply", ctx)).view).toMatchObject({ input: { placeholder: "Message Ada Lindqvist" } });
     expect(await host.barAction(X, "inbox", "send", { ...ctx, values: { input: "omw" } })).toMatchObject({ toast: { title: "Sent" } });
-    expect(mock.posted(`/api/v1/conversations/${FAMILY}/messages`).at(-1)!.body).toEqual({ text: "omw" });
+    expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: "omw" });
     expect(await host.barAction(X, "inbox", "account:4", ctx)).toEqual({ open: `${mock.url}/accounts/4` });
     expect(await host.barAction(X, "inbox", "pal", ctx)).toEqual({ push: { extension: X, palette: "inbox" } });
     await host.until(() => mock.streaming > 0);

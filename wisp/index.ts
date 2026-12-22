@@ -645,7 +645,8 @@ type Look = "mono" | "capsule" | "colour" | "glyphs";
 type BarSettings = { split?: Split; uncounted?: boolean; look?: Look };
 let barConf: BarSettings = {};
 let tab = "all", cursor: number | undefined, replying: number | undefined, draft: string | undefined, allRead = false, allTabs = false;
-let last: { rows: Conversation[]; counts?: Counts; accs: Account[]; problem?: string } = { rows: [], accs: [] };
+/** What the bar draws from: the Inbox's rows, the counts, the accounts, and the To dos dated for later. */
+let last: { rows: Conversation[]; counts?: Counts; accs: Account[]; later?: number; problem?: string } = { rows: [], accs: [] };
 
 async function popRows(cs: Conversation[]): Promise<PopRow[]> {
   return Promise.all(cs.map(async (c): Promise<PopRow> => {
@@ -658,13 +659,14 @@ async function popRows(cs: Conversation[]): Promise<PopRow[]> {
   }));
 }
 
+/** The popover as `last` has it once its pictures are in: a write or a fetch landing meanwhile is drawn, never the rows from before it. */
 async function popState(): Promise<PopState> {
-  const rows = await popRows(last.rows);
+  let at: typeof last, rows: PopRow[];
+  do { at = last; rows = await popRows(at.rows); } while (at !== last);
   const t = tabs(last.rows, last.counts);
   if (tab !== "all" && !t.some((x) => x.id === tab)) tab = "all";
   if (replying && !rows.some((r) => r.id === replying)) { replying = undefined; draft = undefined; }
-  const later = (await list("todo").catch(() => [] as Conversation[])).filter((c) => !isDue(c)).length;
-  const st: PopState = { rows, tabs: t, tab, cursor, replying, draft, allRead, allTabs, later, problem: last.problem, trouble: last.accs.filter((a) => !healthy(a)).map((a) => ({ id: a.id, label: a.label, glyph: net(a.channel).glyph, state: a.state, detail: a.detail })) };
+  const st: PopState = { rows, tabs: t, tab, cursor, replying, draft, allRead, allTabs, later: last.later ?? 0, problem: last.problem, trouble: last.accs.filter((a) => !healthy(a)).map((a) => ({ id: a.id, label: a.label, glyph: net(a.channel).glyph, state: a.state, detail: a.detail })) };
   cursor = current(st)?.id;
   return { ...st, cursor };
 }
@@ -672,8 +674,15 @@ async function popState(): Promise<PopState> {
 // ---- a write from the popover, drawn before Wisp answers (a mark read waits on the network) --------------
 
 type Guess = (c: Conversation) => Conversation | undefined;
-/** Each guess until a fetch started at or after `until` (the generation once Wisp answered) has landed: one in flight from before still has the old row. */
-const guessed = new Map<number, { guess: Guess; until?: number }>();
+/**
+ * Each guess until a fetch started at or after `until` (the generation once Wisp answered) has landed: one in flight
+ * from before still has the old row. `d` is what it moves its account's unread by (and the total when `total`, a badge's
+ * when `badge`), from the counts as they were when it was made (`before`).
+ */
+type Pending = { guess: Guess; until?: number; account: number; d: number; total: boolean; badge?: string; before: { account: number; total: number; badge: number } };
+const guessed = new Map<number, Pending>();
+/** The counts as Wisp last gave them, before any guess. */
+let raw: Counts | undefined;
 
 /** What `action` makes of `c` in the Inbox (undefined: it leaves it), fixed now so it gives the same over a row Wisp already changed. */
 function guessOf(c: Conversation, action: string): Guess | undefined {
@@ -685,36 +694,55 @@ function guessOf(c: Conversation, action: string): Guess | undefined {
   }
 }
 
-/** The rows and counts with every pending guess laid over them; a count moves only by what the guess changes from the fetched row. */
+/** The rows and counts with every pending guess laid over them. A count is held at what the guesses make of it until Wisp's moves past that. */
 function overlay(rows: Conversation[], c: Counts | undefined): { rows: Conversation[]; counts?: Counts } {
   if (!guessed.size) return { rows, counts: c };
+  const out = rows.flatMap((r) => { const p = guessed.get(r.id); const g = p ? p.guess(r) : r; return g ? [g] : []; });
   const counts = c && structuredClone(c);
-  const out: Conversation[] = [];
-  for (const r of rows) {
-    const g = guessed.has(r.id) ? guessed.get(r.id)!.guess(r) : r;
-    if (g) out.push(g);
-    const d = g && r.counted ? Math.sign(g.unread) - Math.sign(r.unread) : 0;
-    if (!counts || !d) continue;
-    const a = counts.accounts.find((x) => x.id === r.accountId);
-    if (a) a.unread = Math.max(0, a.unread + d);
-    if (a?.counted && r.triage.state === "inbox") counts.unread = Math.max(0, counts.unread + d);
-    const badged = r.badge && !isGroup(r) ? (counts.badges ?? []).filter((b) => b.accounts.some((x) => x.id === r.accountId)) : [];
-    if (badged.length === 1) {
-      badged[0].unread = Math.max(0, badged[0].unread + d);
-      for (const x of badged[0].accounts) if (x.id === r.accountId) x.unread = Math.max(0, x.unread + d);
-    }
+  if (!counts) return { rows: out, counts };
+  const hold = (now: number, ps: Pending[], before: (p: Pending) => number) => {
+    const d = ps.reduce((n, p) => n + p.d, 0);
+    if (!d) return now;
+    const want = Math.max(0, Math.min(...ps.map(before)) + d);
+    return d < 0 ? Math.min(now, want) : Math.max(now, want);
+  };
+  const ps = [...guessed.values()].filter((p) => p.d);
+  for (const a of counts.accounts) {
+    const mine = ps.filter((p) => p.account === a.id);
+    if (mine.length) a.unread = hold(a.unread, mine, (p) => p.before.account);
+  }
+  const totals = ps.filter((p) => p.total);
+  if (totals.length) counts.unread = hold(counts.unread, totals, (p) => p.before.total);
+  for (const b of counts.badges ?? []) {
+    const mine = ps.filter((p) => p.badge === b.key);
+    if (!mine.length) continue;
+    const was = b.unread;
+    b.unread = hold(b.unread, mine, (p) => p.before.badge);
+    for (const x of b.accounts) if (mine.some((p) => p.account === x.id)) x.unread = Math.max(0, x.unread + b.unread - was);
   }
   return { rows: out, counts };
+}
+
+/** A guess for `c` with what it moves in the counts, read from them now. */
+function pending(c: Conversation, guess: Guess): Pending {
+  const g = guess(c), d = g ? Math.sign(g.unread) - Math.sign(c.unread) : 0;
+  const a = raw?.accounts.find((x) => x.id === c.accountId);
+  const badges = c.badge && !isGroup(c) ? (raw?.badges ?? []).filter((b) => b.accounts.some((x) => x.id === c.accountId)) : [];
+  const badge = badges.length === 1 ? badges[0] : undefined;
+  return {
+    guess, account: c.accountId, d: c.counted ? d : 0, total: !!a?.counted && c.triage.state === "inbox", badge: badge?.key,
+    before: { account: a?.unread ?? 0, total: raw?.unread ?? 0, badge: badge?.unread ?? 0 },
+  };
 }
 
 /** The popover's write: drawn at once with the cursor on the row that takes the acted one's place, sent in the background. */
 async function writeFromPop(ids: number[], action: string, cur: PopRow, before: PopState): Promise<Effect> {
   for (const id of ids) {
     const c = last.rows.find((r) => r.id === id), guess = c && guessOf(c, action);
-    if (guess) guessed.set(id, { guess });
+    if (c && guess) guessed.set(id, pending(c, guess));
   }
   const mine = ids.map((id) => guessed.get(id));
-  last = { ...last, ...overlay(last.rows, last.counts) };
+  last = { ...last, ...overlay(last.rows, raw) };
   const what = action === "todo" && cur.todo ? DONE["clear-todo"] : DONE[action];
   writeEach(ids, action).then(({ what, refused }) => {
     if (refused.length) effects.run({ hud: `Could not do it: ${what}: ${refused.join("; ")}` }).catch(() => {});
@@ -730,9 +758,10 @@ async function writeFromPop(ids: number[], action: string, cur: PopRow, before: 
 async function fetchBar(refresh: boolean) {
   try {
     const g = generation();
-    const [c, rows, accs] = await Promise.all([counts(refresh), inbox(refresh), accounts(refresh), loadNetworks()]);
+    const [c, rows, accs, todos] = await Promise.all([counts(refresh), inbox(refresh), accounts(refresh), list("todo", refresh), loadNetworks()]);
     for (const [id, e] of guessed) if (e.until !== undefined && e.until <= g) guessed.delete(id);
-    last = { ...overlay(rows, c), accs };
+    raw = c;
+    last = { ...overlay(rows, c), accs, later: todos.filter((t) => !isDue(t)).length };
   } catch (e) {
     last = { ...last, problem: problemOf(e) };
     if (e instanceof NotSetUp) last = { rows: [], accs: [], problem: e.message };
@@ -784,9 +813,9 @@ async function renderBar(ctx?: BarCtx): Promise<BarItem> {
   try { await fetchBar(ctx?.reason === "every" || ctx?.reason === "wake" || ctx?.reason === "update" || ctx?.reason === "cli"); } catch (e) {
     if (e instanceof NotSetUp) return { hidden: true, states: { unread: null, todo: null, badged: null, trouble: null } };
   }
+  const menu = { view: renderPopover(await popState()) };
   const states = facts();
   for (const [k, v] of Object.entries(states)) state.set(k, v, EXT).catch(() => {});
-  const menu = { view: renderPopover(await popState()) };
   const empty = { icon: GLYPH.wisp, tooltip: last.problem ?? "Nothing unread", menu };
   if (last.problem && !last.counts) return { icon: GLYPH.wisp, stale: true, tooltip: last.problem, menu, empty, states };
   // The networks' glyphs say what the Wisp glyph would: it leads only one count, or a strip with nothing to count.
