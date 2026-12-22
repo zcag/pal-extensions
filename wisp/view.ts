@@ -95,6 +95,14 @@ export function blocks(st: Pick<PopState, "rows" | "tab" | "allRead">): Block[] 
 /** The rows the tab shows, in block order: what the cursor walks. */
 export const visible = (st: Pick<PopState, "rows" | "tab" | "allRead">): PopRow[] => blocks(st).flatMap((b) => b.rows);
 export const current = (st: PopState): PopRow | undefined => { const v = visible(st); return v.find((r) => r.id === st.cursor) ?? v[0]; };
+/** Where the cursor goes after a write on `id`: it stays on the row while the row stays in its block, else it takes the row that slid into its place there (the block's last when it was the last), else the first row. */
+export function landing(before: PopState, after: PopState, id: number): number | undefined {
+  const was = blocks(before).find((b) => b.rows.some((r) => r.id === id));
+  const same = blocks(after).find((b) => b.name === was?.name);
+  if (same?.rows.some((r) => r.id === id)) return id;
+  const at = Math.max(0, was?.rows.findIndex((r) => r.id === id) ?? 0);
+  return (same?.rows[Math.min(at, same.rows.length - 1)] ?? visible(after)[0])?.id;
+}
 
 function avatar(r: PopRow, quiet: boolean): ViewNode {
   if (r.avatar) return { type: "image", key: "av", src: r.avatar, width: AVATAR, height: AVATAR, mask: "circle", alt: r.title };

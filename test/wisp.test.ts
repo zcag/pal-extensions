@@ -259,11 +259,12 @@ describe("wisp", () => {
     expect(one.segments!.map((s) => [s.id, s.text, s.icon])).toEqual([["badge:person:101", "1", expect.anything()], ["all", "3", undefined], ["todo", "1", expect.any(String)]]);
     expect(one.icon).toBeDefined();
     await host.render(X, "inbox", { reason: "every", settings: {} });
-    // The popover: a tab to WhatsApp, its unread first (Ada, then Family before the read Tom), mark read (Family stays, read), the reply field and a send.
+    // The popover: a tab to WhatsApp, its unread first (Ada, then Family before the read Tom), mark read (Ada stays, read, and the cursor takes Family, now first unread), the reply field and a send.
     expect(texts((await host.barAction(X, "inbox", "tab:whatsapp", ctx)).view as View)).not.toContain("Q4 plan");
     expect(await host.barAction(X, "inbox", "open", ctx)).toMatchObject({ push: { palette: "conversation", args: { id: ADA } } });
-    await host.barAction(X, "inbox", "down", ctx);
-    expect(await host.barAction(X, "inbox", "read", ctx)).toMatchObject({ hud: "Marked read: Family" });
+    const read = await host.barAction(X, "inbox", "read", ctx);
+    expect(read).toMatchObject({ hud: "Marked read: Ada Lindqvist" });
+    expect(texts(read.view as View)).toContain("Ada Lindqvist");
     expect((await host.barAction(X, "inbox", "reply", ctx)).view).toMatchObject({ input: { placeholder: "Message Family" } });
     expect(await host.barAction(X, "inbox", "send", { ...ctx, values: { input: "omw" } })).toMatchObject({ toast: { title: "Sent" } });
     expect(mock.posted(`/api/v1/conversations/${FAMILY}/messages`).at(-1)!.body).toEqual({ text: "omw" });

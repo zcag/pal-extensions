@@ -11,13 +11,13 @@
 // strip, and its popover (view.ts) is the whole inbox behind tabs. The
 // event stream (live.ts) redraws the bar and an open conversation as
 // messages arrive.
-import { bar, errorMessage, failed, hint, now, settings, state, surface, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View, type ViewNode } from "@zcag/pal";
+import { bar, effects, errorMessage, failed, hint, now, settings, state, surface, toast, truncate, view as liveView, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Form, type Item, type LinkParams, type View, type ViewNode } from "@zcag/pal";
 import * as api from "./api.ts";
 import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures, log, picture, webUrl, type Account, type Conversation, type Counts, type Message, type Person, type Split } from "./api.ts";
 import { cardImageUrls, page, type Page } from "./thread.ts";
 import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
 import * as live from "./live.ts";
-import { avatarColor, current, initial, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
+import { avatarColor, current, initial, landing, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
 
 const ITEM = "inbox";
 const SETTINGS_URL = "pal://settings/extensions";
@@ -91,8 +91,8 @@ async function write(id: number, action: string, c?: Conversation): Promise<void
   throw new Error(`no action ${action}`);
 }
 
-/** A write over every id; the HUD says what was done, a toast names what was refused. */
-async function writeAll(ids: number[], action: string): Promise<Effect> {
+/** A write over every id: what it was called, the last title, and what was refused. */
+async function writeEach(ids: number[], action: string): Promise<{ what: string; label: string; refused: string[] }> {
   const refused: string[] = [];
   let label = "", what = DONE[action];
   for (const id of ids) {
@@ -104,9 +104,17 @@ async function writeAll(ids: number[], action: string): Promise<Effect> {
       refused.push(`${c?.title ?? id}: ${e instanceof ApiError && e.status === 501 ? "the network has no unread mark" : problemOf(e)}`);
     }
   }
+  return { what, label, refused };
+}
+
+const doneHud = (what: string, label: string, n: number) => (n > 1 ? `${what}: ${n} conversations` : `${what}: ${label}`);
+
+/** A write over every id; the HUD says what was done, a toast names what was refused. */
+async function writeAll(ids: number[], action: string): Promise<Effect> {
+  const { what, label, refused } = await writeEach(ids, action);
   changed();
   if (refused.length) return toast(`Could not do it: ${what}`, refused.join("\n"), "failure");
-  return { keep: true, hud: ids.length > 1 ? `${what}: ${ids.length} conversations` : `${what}: ${label}` };
+  return { keep: true, hud: doneHud(what, label, ids.length) };
 }
 
 const pushConversation = (c: Pick<Conversation, "id" | "title">): Effect => ({ push: { extension: EXT, palette: "conversation", args: { id: c.id }, title: truncate(c.title, 32) } });
@@ -661,10 +669,66 @@ async function popState(): Promise<PopState> {
   return { ...st, cursor };
 }
 
+// ---- a write from the popover, drawn before Wisp answers (a mark read waits on the network) --------------
+
+type Guess = (c: Conversation) => Conversation | undefined;
+const guessed = new Map<number, Guess>();
+
+/** What `action` makes of `c` in the Inbox (undefined: it leaves it), fixed now so it gives the same over a row Wisp already changed. */
+function guessOf(c: Conversation, action: string): Guess | undefined {
+  switch (action) {
+    case "read": return (x) => ({ ...x, unread: 0 });
+    case "unread": return (x) => ({ ...x, unread: Math.max(1, x.unread) });
+    case "todo": { const state = isTodo(c) ? "inbox" : "todo"; return (x) => ({ ...x, triage: { state } }); }
+    case "later": case "waiting": case "archive": case "ignore": return () => undefined;
+  }
+}
+
+/** The rows and counts with every pending guess laid over them; a count moves only by what the guess changes from the fetched row. */
+function overlay(rows: Conversation[], c: Counts | undefined): { rows: Conversation[]; counts?: Counts } {
+  if (!guessed.size) return { rows, counts: c };
+  const counts = c && structuredClone(c);
+  const out: Conversation[] = [];
+  for (const r of rows) {
+    const g = guessed.get(r.id)?.(r) ?? (guessed.has(r.id) ? undefined : r);
+    if (g) out.push(g);
+    const d = g && r.counted ? Math.sign(g.unread) - Math.sign(r.unread) : 0;
+    if (!counts || !d) continue;
+    const a = counts.accounts.find((x) => x.id === r.accountId);
+    if (a) a.unread = Math.max(0, a.unread + d);
+    if (a?.counted && r.triage.state === "inbox") counts.unread = Math.max(0, counts.unread + d);
+    const badged = r.badge && !isGroup(r) ? (counts.badges ?? []).filter((b) => b.accounts.some((x) => x.id === r.accountId)) : [];
+    if (badged.length === 1) {
+      badged[0].unread = Math.max(0, badged[0].unread + d);
+      for (const x of badged[0].accounts) if (x.id === r.accountId) x.unread = Math.max(0, x.unread + d);
+    }
+  }
+  return { rows: out, counts };
+}
+
+/** The popover's write: drawn at once with the cursor on the row that takes the acted one's place, sent in the background. */
+async function writeFromPop(ids: number[], action: string, cur: PopRow, before: PopState): Promise<Effect> {
+  for (const id of ids) {
+    const c = last.rows.find((r) => r.id === id), g = c && guessOf(c, action);
+    if (g) guessed.set(id, g);
+  }
+  last = { ...last, ...overlay(last.rows, last.counts) };
+  const what = action === "todo" && cur.todo ? DONE["clear-todo"] : DONE[action];
+  writeEach(ids, action).then(({ what, refused }) => {
+    if (refused.length) effects.run({ hud: `Could not do it: ${what}: ${refused.join("; ")}` }).catch(() => {});
+  }).finally(() => {
+    for (const id of ids) guessed.delete(id);
+    changed();
+  });
+  const after = await popState();
+  cursor = landing(before, after, cur.id);
+  return { keep: true, view: renderPopover({ ...after, cursor }), hud: doneHud(what, cur.title, ids.length) };
+}
+
 async function fetchBar(refresh: boolean) {
   try {
     const [c, rows, accs] = await Promise.all([counts(refresh), inbox(refresh), accounts(refresh), loadNetworks()]);
-    last = { rows, counts: c, accs };
+    last = { ...overlay(rows, c), accs };
   } catch (e) {
     last = { ...last, problem: problemOf(e) };
     if (e instanceof NotSetUp) last = { rows: [], accs: [], problem: e.message };
@@ -780,15 +844,7 @@ async function popAction(action: string, ctx?: BarCtx): Promise<Effect> {
       return { ...(await redrawPop()), toast: { title: "Sent", message: `${cur.title}: ${truncate(text, 60)}`, style: "success" } };
     }
   }
-  const ids = ctx?.ids?.length ? ctx.ids.map(Number) : [cur.id];
-  const i = v.findIndex((r) => r.id === cur.id);
-  const r = await writeAll(ids, action);
-  if (r.toast) return r;
-  await fetchBar(true).catch(() => {});
-  // The cursor stays at its index: the next conversation slides under it.
-  const next = visible(await popState());
-  cursor = next.find((x) => x.id === cur.id)?.id ?? next[Math.min(i, next.length - 1)]?.id;
-  return { keep: true, view: renderPopover(await popState()), hud: r.hud };
+  return writeFromPop(ctx?.ids?.length ? ctx.ids.map(Number) : [cur.id], action, cur, st);
 }
 
 // ---- links ------------------------------------------------------------------------------------------------------
