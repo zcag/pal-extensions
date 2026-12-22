@@ -15,7 +15,7 @@ import { bar, effects, errorMessage, failed, hint, now, settings, state, surface
 import * as api from "./api.ts";
 import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures, log, picture, webUrl, type Account, type Conversation, type Counts, type Message, type Person, type Split } from "./api.ts";
 import { cardImageUrls, page, type Page } from "./thread.ts";
-import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
+import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, generation, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
 import * as live from "./live.ts";
 import { avatarColor, current, initial, landing, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
 
@@ -672,7 +672,8 @@ async function popState(): Promise<PopState> {
 // ---- a write from the popover, drawn before Wisp answers (a mark read waits on the network) --------------
 
 type Guess = (c: Conversation) => Conversation | undefined;
-const guessed = new Map<number, Guess>();
+/** Each guess until a fetch started at or after `until` (the generation once Wisp answered) has landed: one in flight from before still has the old row. */
+const guessed = new Map<number, { guess: Guess; until?: number }>();
 
 /** What `action` makes of `c` in the Inbox (undefined: it leaves it), fixed now so it gives the same over a row Wisp already changed. */
 function guessOf(c: Conversation, action: string): Guess | undefined {
@@ -690,7 +691,7 @@ function overlay(rows: Conversation[], c: Counts | undefined): { rows: Conversat
   const counts = c && structuredClone(c);
   const out: Conversation[] = [];
   for (const r of rows) {
-    const g = guessed.get(r.id)?.(r) ?? (guessed.has(r.id) ? undefined : r);
+    const g = guessed.has(r.id) ? guessed.get(r.id)!.guess(r) : r;
     if (g) out.push(g);
     const d = g && r.counted ? Math.sign(g.unread) - Math.sign(r.unread) : 0;
     if (!counts || !d) continue;
@@ -709,16 +710,17 @@ function overlay(rows: Conversation[], c: Counts | undefined): { rows: Conversat
 /** The popover's write: drawn at once with the cursor on the row that takes the acted one's place, sent in the background. */
 async function writeFromPop(ids: number[], action: string, cur: PopRow, before: PopState): Promise<Effect> {
   for (const id of ids) {
-    const c = last.rows.find((r) => r.id === id), g = c && guessOf(c, action);
-    if (g) guessed.set(id, g);
+    const c = last.rows.find((r) => r.id === id), guess = c && guessOf(c, action);
+    if (guess) guessed.set(id, { guess });
   }
+  const mine = ids.map((id) => guessed.get(id));
   last = { ...last, ...overlay(last.rows, last.counts) };
   const what = action === "todo" && cur.todo ? DONE["clear-todo"] : DONE[action];
   writeEach(ids, action).then(({ what, refused }) => {
     if (refused.length) effects.run({ hud: `Could not do it: ${what}: ${refused.join("; ")}` }).catch(() => {});
   }).finally(() => {
-    for (const id of ids) guessed.delete(id);
     changed();
+    for (const e of mine) if (e) e.until = generation();
   });
   const after = await popState();
   cursor = landing(before, after, cur.id);
@@ -727,7 +729,9 @@ async function writeFromPop(ids: number[], action: string, cur: PopRow, before: 
 
 async function fetchBar(refresh: boolean) {
   try {
+    const g = generation();
     const [c, rows, accs] = await Promise.all([counts(refresh), inbox(refresh), accounts(refresh), loadNetworks()]);
+    for (const [id, e] of guessed) if (e.until !== undefined && e.until <= g) guessed.delete(id);
     last = { ...overlay(rows, c), accs };
   } catch (e) {
     last = { ...last, problem: problemOf(e) };

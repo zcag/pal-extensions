@@ -117,6 +117,8 @@ export class WispMock {
   reach = reach;
   pictures = PICTURES;
   failWith = 0;
+  /** While set, a list answers only once it resolves, with the rows as they were when asked. */
+  hold?: Promise<void>;
   drafts: Draft[] = [];
   private streams = new Set<ReadableStreamDefaultController<string>>();
   private seq = 100;
@@ -139,7 +141,7 @@ export class WispMock {
   get streaming() { return this.streams.size; }
   emit(type: string, data: unknown) { const b = `event: ${type}\ndata: ${JSON.stringify({ id: "evt_1", type, at: new Date(T0).toISOString(), data })}\n\n`; for (const c of this.streams) try { c.enqueue(b); } catch { this.streams.delete(c); } }
   posted(path: string) { return this.calls.filter((c) => c.method !== "GET" && c.path === path); }
-  reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.drafts = []; }
+  reset() { this.accounts = accounts(); this.convs = conversations(); this.msgs = messages(); this.people = people(); this.reach = reach; this.pictures = PICTURES; this.calls = []; this.failWith = 0; this.hold = undefined; this.drafts = []; }
 
   counts(): Counts {
     const inInbox = (c: Conversation) => c.triage.state !== "done" && (c.triage.state === "inbox" || !c.triage.until || Date.parse(c.triage.until) <= T0);
@@ -172,7 +174,7 @@ export class WispMock {
     if (m === "GET" && p === "/api/v1/drafts") { const cv = Number(u.searchParams.get("conversation")); return json(this.drafts.filter((d) => !cv || d.conversationId === cv)); }
     if (m === "GET" && p === "/api/v1/accounts") return json({ accounts: this.accounts });
     if (m === "GET" && p === "/api/v1/networks") return json({ networks });
-    if (m === "GET" && p === "/api/v1/conversations") { const acc = Number(u.searchParams.get("account")); const unread = u.searchParams.get("unread") === "1"; return json({ conversations: this.view(u.searchParams.get("view") ?? "inbox").filter((c) => (!acc || c.accountId === acc) && (!unread || c.unread > 0)).slice(0, Number(u.searchParams.get("limit") ?? 200)) }); }
+    if (m === "GET" && p === "/api/v1/conversations") { const acc = Number(u.searchParams.get("account")); const unread = u.searchParams.get("unread") === "1"; const conversations = structuredClone(this.view(u.searchParams.get("view") ?? "inbox").filter((c) => (!acc || c.accountId === acc) && (!unread || c.unread > 0)).slice(0, Number(u.searchParams.get("limit") ?? 200))); await this.hold; return json({ conversations }); }
     if (m === "GET" && this.pictures[p]) return new Response(this.pictures[p], { headers: { "content-type": "image/svg+xml" } });
     if (m === "GET" && p === "/api/v1/events") {
       let ctl!: ReadableStreamDefaultController<string>;

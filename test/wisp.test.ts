@@ -262,9 +262,19 @@ describe("wisp", () => {
     // The popover: a tab to WhatsApp, its unread first (Ada, then Family before the read Tom), mark read (Ada stays, read, and the cursor takes Family, now first unread), the reply field and a send.
     expect(texts((await host.barAction(X, "inbox", "tab:whatsapp", ctx)).view as View)).not.toContain("Q4 plan");
     expect(await host.barAction(X, "inbox", "open", ctx)).toMatchObject({ push: { palette: "conversation", args: { id: ADA } } });
+    // A fetch asked before the mark, landing after Wisp answered it, does not bring Ada back as unread.
+    let release = () => {};
+    mock.hold = new Promise((r) => { release = r; });
+    const stale = host.render(X, "inbox", { reason: "every" });
+    await host.until(() => mock.calls.filter((c) => c.path === "/api/v1/conversations").length >= 2);
     const read = await host.barAction(X, "inbox", "read", ctx);
     expect(read).toMatchObject({ hud: "Marked read: Ada Lindqvist" });
     expect(texts(read.view as View)).toContain("Ada Lindqvist");
+    expect((read.view as View).title).toBe("4 unread · 1 to do");
+    await host.until(() => mock.posted(`/api/v1/conversations/${ADA}/read`).length > 0);
+    release();
+    mock.hold = undefined;
+    expect((((await stale).menu as { view: View }).view).title).toBe("4 unread · 1 to do");
     expect((await host.barAction(X, "inbox", "reply", ctx)).view).toMatchObject({ input: { placeholder: "Message Family" } });
     expect(await host.barAction(X, "inbox", "send", { ...ctx, values: { input: "omw" } })).toMatchObject({ toast: { title: "Sent" } });
     expect(mock.posted(`/api/v1/conversations/${FAMILY}/messages`).at(-1)!.body).toEqual({ text: "omw" });

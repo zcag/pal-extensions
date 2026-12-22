@@ -109,13 +109,18 @@ function cached<T>(key: string, fetch: () => Promise<T>, refresh = false, ttl = 
   const k = kept.get(key) as Kept<T> | undefined;
   if (k?.pending) return k.pending;
   if (!refresh && k?.value !== undefined && now() - k.at < ttl) return Promise.resolve(k.value);
-  const pending = fetch().then((value) => { kept.set(key, { at: now(), value }); return value; }, (e) => { kept.delete(key); throw e; });
+  const g = gen;
+  const pending = fetch().then((value) => { if (g === gen) kept.set(key, { at: now(), value }); return value; }, (e) => { if (g === gen) kept.delete(key); throw e; });
   kept.set(key, { at: k?.at ?? 0, value: k?.value, pending });
   return pending;
 }
 
+let gen = 0;
+/** Moves on with every `drop`: a fetch started before one never lands in the cache. */
+export const generation = () => gen;
+
 /** Everything fetched is stale: the stream said something moved, or a write here changed it. */
-export const drop = () => kept.clear();
+export const drop = () => { kept.clear(); gen++; };
 
 export const counts = (refresh = false) => cached<Counts>("counts", api.counts, refresh);
 export const accounts = (refresh = false) => cached<Account[]>("accounts", api.accounts, refresh, 60_000);
