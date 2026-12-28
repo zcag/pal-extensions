@@ -118,15 +118,17 @@ describe("processes", () => {
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") });
     try {
       const port = server.port!;
-      const rows = await list(`:${port}`);
+      // A prefix of the port, so one listing (the machine's, real) shows both the narrowing and the row.
+      const prefix = String(port).slice(0, -1);
+      const listed = await list(`:${prefix}`);
+      expect(listed.every((r) => r.keywords!.some((k) => k.startsWith(`:${prefix}`)))).toBe(true);
+      const rows = listed.filter((r) => r.id === `${process.pid}:${port}`);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ id: `${process.pid}:${port}`, name: expect.stringMatching(/bun/i), subtitle: `127.0.0.1:${port} · pid ${process.pid}`, pid: process.pid });
       expect(rows[0].accessories![0]).toEqual({ tag: `:${port}`, color: "blue" });
       expect(rows[0].keywords).toEqual(expect.arrayContaining([String(process.pid), `:${port}`, String(port)]));
       expect(rows[0].actions!.map((a) => a.id)).toEqual(ACTIONS);
       expect(await pick(rows[0].id, "copy-pid")).toEqual({ copy: String(process.pid) });
-      // A prefix narrows.
-      expect((await list(`:${String(port).slice(0, 2)}`)).some((r) => r.id === rows[0].id)).toBe(true);
       expect(await list(":65535")).toEqual([]);
     } finally { server.stop(true); }
   });

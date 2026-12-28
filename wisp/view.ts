@@ -12,9 +12,10 @@
 // line is the glyph, the name, the last line and the time. A cursor (`selected`) the arrows move and a click sets; rows the
 // shell can mark (`mark`) for `m`, `t`, `e` and `i` over them all. An account
 // that needs attention is a line at the foot. Replying turns the search row
-// into a text field (`View.input`). Nothing waiting is one calm line.
+// into a text field (`View.input`). A touch screen draws touch.ts instead. Nothing waiting is one calm line.
 import { POPOVER_W, column, keyHint, row, text, type Action, type HexColor, type TagColor, type View, type ViewNode } from "@zcag/pal";
 import { GLYPH } from "./data.ts";
+import { touchView } from "./touch.ts";
 
 export type PopRow = {
   id: number;
@@ -30,6 +31,8 @@ export type PopRow = {
   group: boolean;
   /** "To do", "Waiting", or the date it came back, on a To do row. */
   todo?: string;
+  /** A To do that is unread too, so it is listed under Unread. */
+  kept?: true;
   avatar?: string;
   /** The person's badge from Wisp, a data url in its colour. */
   badge?: string;
@@ -53,6 +56,8 @@ export type PopState = {
   /** The To dos dated for later, said at inbox zero. */
   later: number;
   trouble: Trouble[];
+  /** The last write by touch can be taken back. */
+  undo?: boolean;
   /** Wisp could not be asked: the line says why. */
   problem?: string;
 };
@@ -71,6 +76,8 @@ export const MAX_ROWS = 40;
 const AVATAR_COLORS: HexColor[] = ["#1d6a73", "#2a9d8f", "#e76f51", "#f4a261", "#6a4c93", "#1982c4", "#8ac926", "#ff595e"];
 export const avatarColor = (name: string): HexColor => { let h = 5381; for (const ch of name) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0; return AVATAR_COLORS[h % AVATAR_COLORS.length]; };
 export const initial = (name: string) => { const n = name.replace(/^[#@+\s]+/, "").trim(); return n ? [...n][0]!.toUpperCase() : "?"; };
+/** The initial on its colour, as a picture. */
+export const monogram = (name: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${avatarColor(name)}"/><text x="32" y="42" font-family="system-ui" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${initial(name).replace(/[<>&]/g, "")}</text></svg>`)}`;
 
 /** A block's rows past what is drawn: `all-read` shows the rest of the read ones, `pal` (past `MAX_ROWS`) opens the inbox in pal. */
 type Block = { name: "Unread" | "To do" | "Read"; rows: PopRow[]; total: number; more?: "all-read" | "pal" };
@@ -222,7 +229,7 @@ export function actions(st: PopState): Action[] {
       { id: "preview", title: "Preview", shortcut: "space" },
       { id: "reply", title: `Reply to ${cur.title}`, shortcut: "r" },
       { id: cur.n ? "read" : "unread", title: cur.n ? "Mark read" : "Mark unread", shortcut: "m", multi: true },
-      { id: "todo", title: cur.todo ? "Clear the To do" : "To do", shortcut: "t", multi: true },
+      { id: "todo", title: cur.todo || cur.kept ? "Clear the To do" : "To do", shortcut: "t", multi: true },
       { id: "later", title: "To do tomorrow morning", shortcut: "l", multi: true },
       { id: "archive", title: "Done (archive)", shortcut: "e", multi: true },
       ...(cur.n ? [{ id: "ignore", title: "Ignore until the next message", shortcut: "i", multi: true }] : []),
@@ -271,6 +278,7 @@ export function render(st: PopState): View {
     title,
     id: "inbox",
     keys: "actions",
+    touch: touchView(st),
     ...(replying && { input: { value: st.draft ?? "", placeholder: `Message ${replying.title}`, submit: "send", cancel: "cancel" } }),
   };
 }

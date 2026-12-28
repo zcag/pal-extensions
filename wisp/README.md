@@ -115,6 +115,12 @@ popover, Space previews it (the same page, left unread), `r` replies in a field,
 unread), `t` To do, `l` tomorrow, `e` Done, `w` Wisp, `p` the Inbox palette;
 `m`, `t`, `l`, `e` and `w` run over marked rows.
 
+On a phone (pal in a browser there, or inside another site) the popover has
+larger rows and no keys: tap a conversation to open it, swipe it right for
+To do (again to clear it), left to mark it read, or Done when it is read
+already, and Undo at the bottom takes the last one back. A long press lists
+everything else. In a conversation, tap a message to react or reply.
+
 The states `wisp/unread`, `wisp/todo`,
 `wisp/badged` and `wisp/trouble` are published with every render, for a rule or a state of
 your own.

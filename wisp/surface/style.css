@@ -310,3 +310,28 @@ body:is(.skin-whatsapp, .skin-telegram, .skin-sms, .skin-instagram, .skin-x) .ms
   .mbody { padding-left: 0; }
   .hbadges .badge.unread { display: none; }
 }
+
+/* ---- a finger: targets of 40px and more, a field iOS does not zoom into --------------- */
+@media (pointer: coarse) {
+  #head { padding: 4px 6px 4px 14px; min-height: 52px; }
+  .hsub { font-size: 13px; }
+  .hacts { gap: 0; }
+  .hacts button { width: 44px; height: 44px; border-radius: 12px; }
+  .hacts button:active { background: var(--sunken); }
+  .hacts svg { width: 21px; height: 21px; }
+  .msg { -webkit-tap-highlight-color: transparent; }
+  .msg.row .text, .mbody .text { font-size: 15px; }
+  #older { padding: 14px; font-size: 14px; }
+  #jump { width: 44px; height: 44px; bottom: 80px; }
+  .file { padding: 10px 12px; }
+  .more { height: 32px; padding: 0 14px; border-radius: 16px; }
+  .pill { height: 32px; padding: 0 10px; border-radius: 16px; }
+  .thread { padding: 10px 6px 10px 0; }
+  #field { font-size: 16px; padding: 10px 16px; border-radius: 22px; }
+  #send { width: 44px; height: 44px; }
+  #send svg { width: 21px; height: 21px; }
+  #replying button { width: 44px; height: 44px; }
+  #picker { gap: 0; justify-content: space-between; }
+  #picker button { width: 44px; height: 44px; font-size: 24px; }
+  #picker button.reply { width: auto; padding: 0 16px; border-radius: 22px; font-size: 15px; font-weight: 600; background: var(--sunken); }
+}

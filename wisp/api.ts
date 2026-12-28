@@ -37,7 +37,7 @@ export type BadgeCount = { key: string; personId?: number; name: string; names: 
 export type Counts = { unread: number; inbox: number; todo: number; accounts: AccountCounts[]; badges?: BadgeCount[] };
 export type AccountState = "connected" | "syncing" | "starting" | "setup" | "degraded" | "disconnected" | "error" | "stopped" | string;
 export type Account = { id: number; channel: Channel; label: string; identity: string; enabled: boolean; state: AccountState; detail?: string; sendPolicy: "user" | "agents" | "none" | string; countUnread: boolean; unread: number };
-export type Triage = { state: "inbox" | "todo" | "waiting" | "done" | string; until?: string };
+export type Triage = { state: "inbox" | "todo" | "waiting" | "done" | string; until?: string; place?: { placeId: number; leave?: boolean; name?: string } };
 export type Conversation = {
   id: number; accountId: number; channel: Channel; kind: "direct" | "group" | "channel" | "thread" | "broadcast" | string; title: string;
   avatar?: string; lastMessageAt?: string; lastPreview: string; lastFromMe: boolean; unread: number; counted: boolean;
@@ -127,7 +127,7 @@ export const search = (q: string, limit = 50) => request<{ hits: Hit[]; conversa
 export const send = async (id: number, text: string, replyTo?: number) => (await request<{ message: Message }>("POST", `/api/v1/conversations/${id}/messages`, undefined, { text, ...(replyTo && { replyTo }) })).message;
 export const markRead = (id: number) => request<void>("POST", `/api/v1/conversations/${id}/read`);
 export const markUnread = (id: number) => request<void>("POST", `/api/v1/conversations/${id}/unread`);
-export const todo = (id: number, o: { until?: string; waiting?: boolean } = {}) => request<void>("POST", `/api/v1/conversations/${id}/todo`, undefined, o);
+export const todo = (id: number, o: { until?: string; waiting?: boolean; place?: { placeId: number; leave?: boolean } } = {}) => request<void>("POST", `/api/v1/conversations/${id}/todo`, undefined, o);
 export const clearTodo = (id: number) => request<void>("DELETE", `/api/v1/conversations/${id}/todo`);
 export const archive = (id: number, network = true) => request<void>("POST", `/api/v1/conversations/${id}/archive`, network ? undefined : { network: 0 });
 export const people = async (q: string, limit = 30) => (await request<{ people: Person[] }>("GET", "/api/v1/people", { q, limit })).people;

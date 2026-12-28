@@ -23,6 +23,10 @@ const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const BUBBLES = new Set(["whatsapp", "telegram", "sms", "instagram", "x"]);
 const TIME_INSIDE = new Set(["whatsapp", "telegram"]);
 
+/** A finger, not a keyboard: the field is focused only when tapped (focus raises the phone's keyboard), Enter breaks the line, and a tap on a message offers the reactions and Reply. */
+const touch = matchMedia("(pointer: coarse)").matches;
+const toField = () => { if (!touch) field.focus(); };
+
 let page: Page | undefined;
 let cursor: number | undefined;
 let replyTo: PageMessage | undefined;
@@ -107,7 +111,7 @@ function files(m: PageMessage): string {
     out += `<button class="file" type="button" tabindex="-1" data-${f.ask ? "transcribe" : "file"}="${f.ask ? m.id : f.id}">
       <span class="ficon k-${esc(f.kind)}"><svg viewBox="0 0 24 24">${FILE_ICON[f.kind] ?? FILE_ICON.file}</svg></span>
       <span class="fname">${esc(f.name)}</span>
-      <span class="fmeta">${f.ask ? "Click for its words" : [ext, f.size].filter((x): x is string => !!x).map(esc).join(" · ")}</span></button>`;
+      <span class="fmeta">${f.ask ? `${touch ? "Tap" : "Click"} for its words` : [ext, f.size].filter((x): x is string => !!x).map(esc).join(" · ")}</span></button>`;
   }
   return out;
 }
@@ -272,7 +276,7 @@ function composer() {
   $("send").classList.toggle("on", !!field.value.trim());
   const pk = $("picker");
   pk.hidden = !reacting;
-  pk.innerHTML = reacting ? REACTIONS.map((e, i) => `<button type="button" tabindex="-1" data-react="${e}" title="${i + 1}">${e}</button>`).join("") + '<span class="hint">1–6, Esc to close</span>' : "";
+  pk.innerHTML = reacting ? (touch && p.canSend ? '<button type="button" tabindex="-1" class="reply" data-act="reply-to">Reply</button>' : "") + REACTIONS.map((e, i) => `<button type="button" tabindex="-1" data-react="${e}" title="${i + 1}">${e}</button>`).join("") + (touch ? "" : '<span class="hint">1–6, Esc to close</span>') : "";
   grow();
 }
 
@@ -314,6 +318,7 @@ async function send() {
   busy = true;
   const to = replyTo;
   field.value = ""; replyTo = undefined; grow();
+  if (touch) { cursor = undefined; mark(); }
   const r = await ask({ op: "send", text, ...(to && { replyTo: to.id }) }, "bottom");
   busy = false;
   if (!r || r.error) { field.value = text; replyTo = to; }
@@ -326,7 +331,7 @@ function step(d: number) {
   if (!ms.length) return;
   const i = ms.findIndex((m) => m.id === cursor);
   const n = i < 0 ? (d < 0 ? ms.length - 1 : -1) : Math.max(0, Math.min(ms.length - 1, i + d));
-  if (n < 0 || (i === ms.length - 1 && d > 0)) { cursor = undefined; mark(); field.focus(); return; }
+  if (n < 0 || (i === ms.length - 1 && d > 0)) { cursor = undefined; mark(); toField(); return; }
   cursor = ms[n].id;
   mark();
 }
@@ -338,6 +343,7 @@ function firstLink(m: PageMessage | undefined): string | undefined {
 function startReply() {
   if (!page?.canSend) return;
   replyTo = current();
+  reacting = undefined;
   if (replyTo) cursor = replyTo.id;
   mark(); composer(); field.focus();
 }
@@ -352,7 +358,7 @@ async function react(emoji: string) {
   reacting = undefined;
   composer();
   if (id) await ask({ op: "react", id, emoji });
-  field.focus();
+  toField();
 }
 
 function run(action: string) {
@@ -397,7 +403,7 @@ document.addEventListener("click", (e) => {
   if (web) { pal.send({ op: "web", message: Number(web.dataset.web) }); return; }
   const rc = el("[data-react]");
   if (rc) { react(rc.dataset.react!); return; }
-  if (el("[data-cancel-reply]")) { replyTo = undefined; composer(); field.focus(); return; }
+  if (el("[data-cancel-reply]")) { replyTo = undefined; composer(); toField(); return; }
   const go = el("[data-goto]");
   if (go) { cursor = Number(go.dataset.goto); mark(); return; }
   const tg = el("[data-toggle]");
@@ -406,10 +412,16 @@ document.addEventListener("click", (e) => {
   if (el("#jump")) { scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" }); return; }
   if (el("#send")) { send(); return; }
   const msg = el(".msg");
-  if (msg && !window.getSelection()?.toString()) { cursor = Number(msg.dataset.id); mark(); }
+  if (msg && !window.getSelection()?.toString()) {
+    const id = Number(msg.dataset.id);
+    if (touch) { reacting = reacting === id ? undefined : id; cursor = reacting; composer(); } else cursor = id;
+    mark();
+  }
 });
 
-new ResizeObserver(() => { if (stick) pin(); }).observe(list);
+const grown = new ResizeObserver(() => { if (stick) pin(); });
+grown.observe(list);
+grown.observe(scroller);
 scroller.addEventListener("scroll", () => {
   if (!nearBottom(40) && !loadingOlder && performance.now() - pinnedAt > 400) stick = false;
   else if (nearBottom(4)) stick = true;
@@ -417,6 +429,8 @@ scroller.addEventListener("scroll", () => {
   if (scroller.scrollTop < 80 && page?.more) older();
 });
 
+// Send keeps the field focused, so the phone's keyboard stays up between messages.
+$("send").addEventListener("pointerdown", (e) => e.preventDefault());
 field.addEventListener("input", () => { $("send").classList.toggle("on", !!field.value.trim()); grow(); if (page?.draft?.by) $("drafted").hidden = field.value !== page.draft.text; });
 
 document.addEventListener("keydown", (e) => {
@@ -427,7 +441,7 @@ document.addEventListener("keydown", (e) => {
     const n = Number(e.key);
     if (n >= 1 && n <= REACTIONS.length) { e.preventDefault(); react(REACTIONS[n - 1]); return; }
   }
-  if (inField && e.key === "Enter" && !e.shiftKey && !e.altKey && !cmd && !e.isComposing) { e.preventDefault(); send(); return; }
+  if (inField && !touch && e.key === "Enter" && !e.shiftKey && !e.altKey && !cmd && !e.isComposing) { e.preventDefault(); send(); return; }
   // ⌘⌫ in a field with text deletes to the line's start, as on a Mac, and never leaves the level.
   if (inField && cmd && e.key === "Backspace" && !empty) {
     e.preventDefault();
@@ -446,7 +460,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "o") { e.preventDefault(); run("open-link"); return; }
     if (e.key === "Enter") { e.preventDefault(); pal.send({ op: "web", message: cursor }); return; }
   }
-  if (inField && empty && cursor && (e.key === "Enter")) { e.preventDefault(); pal.send({ op: "web", message: cursor }); return; }
+  if (inField && !touch && empty && cursor && (e.key === "Enter")) { e.preventDefault(); pal.send({ op: "web", message: cursor }); return; }
   if (!inField && page?.canSend && e.key.length === 1) field.focus();
 });
 
@@ -458,11 +472,11 @@ pal.on((m) => {
   const msg = m as { op?: string; page?: Page };
   if (msg.op === "page" && msg.page) { page = msg.page; draw("auto"); }
 });
-pal.onShown(() => { if (page?.canSend) field.focus(); });
+pal.onShown(() => { if (page?.canSend) toField(); });
 
 (async () => {
   const r = await ask({ op: "open" }, "bottom");
   if (r?.page?.draft && !field.value) { field.value = r.page.draft.text; composer(); }
-  if (page?.canSend) field.focus();
+  if (page?.canSend) toField();
   pal.ready();
 })();

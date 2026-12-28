@@ -28,6 +28,16 @@ describe("wisp views", () => {
   const rows = [row({ id: 1, title: "Ada" }), row({ id: 2, title: "Q4", channel: "gmail", color: "red" }), row({ id: 3, title: "Grace", n: 0, todo: "to do", channel: "gmail" }), ...read];
   const pop = (o: Partial<PopState> = {}): View => checkView(renderPopover({ rows, tabs: [{ id: "whatsapp", title: "WhatsApp", glyph: "w", color: "green", n: 1 }, { id: "gmail", title: "Gmail", glyph: "g", color: "red", n: 2 }], tab: "all", later: 0, trouble: [], ...o }));
 
+  test("popover by touch: a row taps open, swipes to To do and to Read (Done once read), holds for the rest; Undo takes Wisp's button while there is one", () => {
+    const touch = (o: Partial<PopState> = {}) => pop(o).touch!;
+    const rowOf = (id: number, o?: Partial<PopState>) => nodes(touch(o).tree).find((n) => n.key === `r${id}`)!;
+    expect(rowOf(1)).toMatchObject({ action: "go:1", hold: "hold:1", swipe: { right: { action: "todo:1", title: "To do" }, left: { action: "read:1", title: "Read" } } });
+    expect(rowOf(3)).toMatchObject({ swipe: { right: { title: "Clear To do" }, left: { action: "archive:3", title: "Done" } } });
+    expect(touch().bar!.map((b) => b.action)).toEqual(["compose", "wisp"]);
+    expect(touch({ undo: true }).bar!.map((b) => b.action)).toEqual(["compose", "undo"]);
+    expect(texts({ tree: touch({ rows: [], problem: "no answer" }).tree } as View)).toContain("Wisp is out of reach");
+  });
+
   test("popover: one row of chips, Unread then To do then the first read lines, the keys by the cursor's row, a tab narrowing the rows, the reply field, inbox zero", () => {
     const v = pop();
     expect(texts(v)).toEqual(expect.arrayContaining(["All", "Unread", "To do", "Read", "2 more", "Show all"]));
@@ -248,7 +258,7 @@ describe("wisp", () => {
     expect(texts((await host.barAction(X, "inbox", "segment:a1", ctx)).view as View)).toContain("Ada Lindqvist");
     const onBadge = (await host.barAction(X, "inbox", "segment:badge:person:101", ctx)).view as View;
     expect(texts(onBadge)).toEqual(expect.arrayContaining(["Ada Lindqvist", "Q4 plan"]));
-    expect(JSON.stringify(onBadge).match(/"key":"badge"/g)).toHaveLength(1);
+    expect(JSON.stringify(onBadge.tree).match(/"key":"badge"/g)).toHaveLength(1);
     // The networks' glyphs stand for Wisp's: its own leads only one count.
     expect(item.icon).toBeUndefined();
     expect(item.empty!.icon).toBeDefined();
@@ -295,6 +305,18 @@ describe("wisp", () => {
     expect(mock.posted(`/api/v1/conversations/${ADA}/messages`).at(-1)!.body).toEqual({ text: "omw" });
     expect(await host.barAction(X, "inbox", "account:4", ctx)).toEqual({ open: `${mock.url}/accounts/4` });
     expect(await host.barAction(X, "inbox", "pal", ctx)).toEqual({ push: { extension: X, palette: "inbox" } });
+    // By touch: a swipe names its row, and Undo puts back what it did.
+    const swiped = (await host.barAction(X, "inbox", `read:${Q4}`, ctx)).view as View;
+    expect(swiped.touch!.bar!.map((b) => b.action)).toContain("undo");
+    await host.until(() => mock.posted(`/api/v1/conversations/${Q4}/read`).length > 0);
+    const back = (await host.barAction(X, "inbox", "undo", ctx)).view as View;
+    expect(back.touch!.bar!.map((b) => b.action)).not.toContain("undo");
+    await host.until(() => mock.posted(`/api/v1/conversations/${Q4}/unread`).length > 0);
+    // Undo of Done gives a To do its time back.
+    await host.barAction(X, "inbox", `archive:${GRACE}`, ctx);
+    await host.barAction(X, "inbox", "undo", ctx);
+    await host.until(() => mock.posted(`/api/v1/conversations/${GRACE}/todo`).length > 0);
+    expect(mock.posted(`/api/v1/conversations/${GRACE}/todo`).at(-1)!.body).toEqual({ until: iso(30) });
     await host.until(() => mock.streaming > 0);
     // A page of newer read ones arrives with it: the unread Q4 plan, now past Wisp's first page, still leads the popover.
     mock.convs.push(...Array.from({ length: 200 }, (_, i) => ({ ...conversations()[0], badge: undefined, id: 1000 + i, title: `Read ${i}`, lastMessageAt: iso(0), unread: 0 })));

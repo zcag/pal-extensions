@@ -17,7 +17,7 @@ import { ApiError, EXT, NotSetUp, Unreachable, accountUrl, conf, forgetPictures,
 import { cardImageUrls, page, type Page } from "./thread.ts";
 import { GLYPH, SECTION_ORDER, accountOf, accounts, badgeMark, counts, drop, forgetNetworks, generation, groups, healthy, inbox, isDue, isGroup, isTodo, line, list, loadNetworks, logo, logoWithBadge, markdown, net, one, plural, preview as lastLine, sectionOf, short, tabs, until } from "./data.ts";
 import * as live from "./live.ts";
-import { avatarColor, current, initial, landing, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
+import { current, landing, monogram, render as renderPopover, visible, type PopRow, type PopState } from "./view.ts";
 
 const ITEM = "inbox";
 const SETTINGS_URL = "pal://settings/extensions";
@@ -121,10 +121,7 @@ const pushConversation = (c: Pick<Conversation, "id" | "title">): Effect => ({ p
 
 // ---- rows -----------------------------------------------------------------------------------------
 
-const initialIcon = (name: string) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${avatarColor(name)}"/><text x="32" y="42" font-family="system-ui" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${initial(name).replace(/[<>&]/g, "")}</text></svg>`;
-  return { image: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` };
-};
+const initialIcon = (name: string) => ({ image: monogram(name) });
 
 function accessories(c: Conversation): Accessory[] {
   const a: Accessory[] = [];
@@ -464,7 +461,7 @@ const PAGE: ViewNode = { type: "surface", src: "surface/index.html" };
 async function conversationLevel(id: number, c?: Conversation, compact?: boolean): Promise<View> {
   const send = !!c && canSend(await accountMap(), c);
   const tree: ViewNode = compact ? { type: "stack", direction: "column", height: POPOVER_PAGE_H, children: [PAGE] } : PAGE;
-  return { title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions", tree, actions: conversationActions(c, send) };
+  return { title: truncate(c?.title ?? "Conversation", 48), id: String(id), keys: "actions", tree, actions: conversationActions(c, send), touch: { tree: PAGE } };
 }
 
 async function conversationView(ctx?: Ctx): Promise<View> {
@@ -655,6 +652,7 @@ async function popRows(cs: Conversation[]): Promise<PopRow[]> {
       id: c.id, title: c.title, line: lastLine(c), time: short(c.lastMessageAt), n: c.unread, channel: c.channel, glyph: n.glyph, color: n.color,
       group: isGroup(c), avatar: await picture(c.avatar), ...(c.badge && { badge: badgeMark(c.badge).image }),
       ...(isTodo(c) && !c.unread && { todo: c.triage.state === "waiting" ? "waiting" : "to do" }),
+      ...(isTodo(c) && !!c.unread && { kept: true as const }),
     };
   }));
 }
@@ -666,7 +664,7 @@ async function popState(): Promise<PopState> {
   const t = tabs(last.rows, last.counts);
   if (tab !== "all" && !t.some((x) => x.id === tab)) tab = "all";
   if (replying && !rows.some((r) => r.id === replying)) { replying = undefined; draft = undefined; }
-  const st: PopState = { rows, tabs: t, tab, cursor, replying, draft, allRead, allTabs, later: last.later ?? 0, problem: last.problem, trouble: last.accs.filter((a) => !healthy(a)).map((a) => ({ id: a.id, label: a.label, glyph: net(a.channel).glyph, state: a.state, detail: a.detail })) };
+  const st: PopState = { rows, tabs: t, tab, cursor, replying, draft, allRead, allTabs, undo: !!undoable(), later: last.later ?? 0, problem: last.problem, trouble: last.accs.filter((a) => !healthy(a)).map((a) => ({ id: a.id, label: a.label, glyph: net(a.channel).glyph, state: a.state, detail: a.detail })) };
   cursor = current(st)?.id;
   return { ...st, cursor };
 }
@@ -735,6 +733,42 @@ function pending(c: Conversation, guess: Guess): Pending {
   };
 }
 
+/** The cursor's row was long-pressed: Reply opens the conversation, whose field is at the thumb, not the search row's. */
+let held = false;
+/** The last write by touch, for `UNDO_MS`: its row as it was, where it was, and what takes it back. */
+const UNDO_MS = 8000;
+let undo: { at: number; row: Conversation; index: number; back: () => Promise<void> } | undefined;
+const undoable = () => (undo && now() - undo.at < UNDO_MS ? undo : undefined);
+
+/** The To do a row had, its time and place with it; none clears it, which also takes it out of the archive. */
+function asItWas({ id, triage: { state, until, place } }: Conversation) {
+  if (state !== "todo" && state !== "waiting") return api.clearTodo(id);
+  return api.todo(id, { until, waiting: state === "waiting" || undefined, place: place && { placeId: place.placeId, leave: place.leave } });
+}
+
+function keepForUndo(id: number, action: string) {
+  const index = last.rows.findIndex((r) => r.id === id), row = last.rows[index];
+  undo = row && { at: now(), row, index, back: () => (action === "read" ? api.markUnread(id) : asItWas(row)) };
+  if (undo) setTimeout(() => { if (!undoable()) changed(); }, UNDO_MS + 50);
+}
+
+async function takeBack(): Promise<Effect> {
+  const u = undoable();
+  undo = undefined;
+  if (!u) return redrawPop();
+  const { row, back } = u;
+  const rows = last.rows.filter((r) => r.id !== row.id);
+  rows.splice(u.index, 0, row);
+  last = { ...last, rows };
+  const entry: Pending = { ...pending(row, () => row), d: 0 };
+  guessed.set(row.id, entry);
+  lastWrite = lastWrite.then(back).catch((e) => { effects.run({ hud: `Could not undo: ${problemOf(e)}` }).catch(() => {}); }).finally(() => { changed(); entry.until = generation(); });
+  return redrawPop();
+}
+
+/** The write under way, so an undo reaches Wisp after what it undoes. */
+let lastWrite: Promise<unknown> = Promise.resolve();
+
 /** The popover's write: drawn at once with the cursor on the row that takes the acted one's place, sent in the background. */
 async function writeFromPop(ids: number[], action: string, cur: PopRow, before: PopState): Promise<Effect> {
   for (const id of ids) {
@@ -743,8 +777,8 @@ async function writeFromPop(ids: number[], action: string, cur: PopRow, before: 
   }
   const mine = ids.map((id) => guessed.get(id));
   last = { ...last, ...overlay(last.rows, raw) };
-  const what = action === "todo" && cur.todo ? DONE["clear-todo"] : DONE[action];
-  writeEach(ids, action).then(({ what, refused }) => {
+  const what = action === "todo" && (cur.todo || cur.kept) ? DONE["clear-todo"] : DONE[action];
+  lastWrite = writeEach(ids, action).then(({ what, refused }) => {
     if (refused.length) effects.run({ hud: `Could not do it: ${what}: ${refused.join("; ")}` }).catch(() => {});
   }).finally(() => {
     changed();
@@ -824,12 +858,14 @@ async function renderBar(ctx?: BarCtx): Promise<BarItem> {
   return { ...(!glyphs && { icon: GLYPH.wisp }), ...s, ...(last.problem && { stale: true }), menu, empty, states };
 }
 
+/** A swipe said what it does under the finger: no HUD line over the next one. */
+const quiet = ({ hud: _said, ...e }: Effect): Effect => e;
 const redrawPop = async (): Promise<Effect> => ({ view: renderPopover(await popState()) });
 
 async function popAction(action: string, ctx?: BarCtx): Promise<Effect> {
   if (ctx?.settings) barConf = ctx.settings as BarSettings;
   if (action === "pal") return { push: { extension: EXT, palette: "inbox" } };
-  if (action.startsWith("at:")) { cursor = Number(action.slice(3)); return redrawPop(); }
+  if (action.startsWith("at:")) { held = false; cursor = Number(action.slice(3)); return redrawPop(); }
   if (action.startsWith("tab:")) { tab = action.slice(4); cursor = undefined; allRead = false; allTabs = false; return redrawPop(); }
   if (action === "more-tabs" || action === "fewer-tabs") { allTabs = action === "more-tabs"; return redrawPop(); }
   if (action === "all-read") { allRead = true; return redrawPop(); }
@@ -842,10 +878,30 @@ async function popAction(action: string, ctx?: BarCtx): Promise<Effect> {
     cursor = undefined; allRead = false;
     return redrawPop();
   }
+  if (action === "wisp") return { open: webUrl() };
+  if (action === "compose") return { push: { extension: EXT, palette: "new" } };
+  if (action === "undo") return takeBack();
   const st = await popState();
+  const byTouch = /^(go|hold|todo|read|archive):(\d+)$/.exec(action);
+  if (byTouch) {
+    const [, what, id] = byTouch, r = st.rows.find((x) => x.id === Number(id));
+    if (!r) return redrawPop();
+    if (what === "go") return pushConversation(r);
+    cursor = r.id;
+    held = what === "hold";
+    if (held) return redrawPop();
+    keepForUndo(r.id, what);
+    return quiet(await writeFromPop([r.id], what, r, st));
+  }
+  if (action === "read-all") {
+    const ids = visible(st).filter((r) => r.n).map((r) => r.id);
+    undo = undefined;
+    return ids.length ? writeFromPop(ids, "read", st.rows.find((r) => r.id === ids[0])!, st) : redrawPop();
+  }
   const v = visible(st), cur = current(st);
   switch (action) {
     case "down": case "up": {
+      held = false;
       if (!v.length) return redrawPop();
       const i = Math.max(0, v.findIndex((r) => r.id === cur?.id));
       cursor = v[(i + (action === "down" ? 1 : v.length - 1)) % v.length].id;
@@ -863,7 +919,7 @@ async function popAction(action: string, ctx?: BarCtx): Promise<Effect> {
   switch (action) {
     case "open": return pushConversation(cur);
     case "preview": return { push: { extension: EXT, palette: "conversation", args: { id: cur.id, peek: true }, title: truncate(cur.title, 32) } };
-    case "reply": replying = cur.id; draft = ""; return redrawPop();
+    case "reply": if (held) return pushConversation(cur); replying = cur.id; draft = ""; return redrawPop();
     case "cancel": replying = undefined; draft = undefined; return redrawPop();
     case "send": {
       const text = String(ctx?.values?.input ?? "").trim();
