@@ -160,6 +160,7 @@
     "turkish": {
       "title": "Turkish",
       "kind": "input",
+      "text": true,
       "description": "What you type (or the selection, else the clipboard) deasciified, asciified, and in the Turkish upper, lower and title cases; Enter pastes the row.",
       "keys": [
         {

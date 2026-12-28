@@ -152,6 +152,7 @@
     "translate": {
       "title": "Translate",
       "kind": "input",
+      "text": true,
       "inline": true,
       "match": "^\\s*(?:[a-z][a-z-]{1,24}\\s*>\\s*[a-z][a-z-]{1,24}|>[a-z][a-z-]{1,24}|[a-z][a-z-]{1,24}\\s*:)\\s+\\S",
       "description": "Type text and it is translated to the `to` language (or the system's) with the source detected; `tr: text`, `>de text` or `en>tr text` name the ends once; nothing typed translates the selection, else the clipboard. At the root a prefixed query answers inline.",
