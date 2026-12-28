@@ -94,6 +94,8 @@ export interface Conn {
   readonly token: string;
   /** The remote websocket is open (keys, text, apps, launch); REST and UPnP work without it. */
   readonly remoteUp: boolean;
+  /** Open the remote now, when a person is setting the TV up or using it: a TV that forgot pal puts its Allow prompt up. */
+  openRemote(): Promise<void>;
 
   key(key: Key, press?: Press): Promise<void>;
   /** A raw `KEY_*` code, for what `Key` does not name. */

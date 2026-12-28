@@ -92,6 +92,7 @@ const soundLater = (why: string) => (why === OFF ? `${OFF}: turn it on, then b o
 async function check(p: Paired, soundWhy: string | undefined): Promise<Check[]> {
   await drop();
   const c = await ensure();
+  await c.openRemote().catch(() => {});
   const checks: Check[] = [{ ok: c.remoteUp, what: "Remote", detail: c.remoteUp ? "The buttons, typing, opening apps" : "Allowed, but the remote did not open yet" }];
   const apps = await appsOf(p, true).catch(() => [] as App[]);
   checks.push({ ok: apps.length > 0, what: "Apps", detail: apps.length ? `${apps.length} apps found, a digit each for the dock` : "The TV did not list its apps; the remote works without them" });

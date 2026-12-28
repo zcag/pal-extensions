@@ -41,8 +41,10 @@ Turning on from off is Wake-on-LAN to the TV's MAC (`protocol/net.ts`).
    `_airplay._tcp` from Samsung, which a 2024 TV answered when the first
    went unheard) and SSDP, with the model and the address. A digit pairs
    one, `i` types an address, `r` looks again.
-2. **Allow**: pal opens the remote channel without a token and the TV asks
-   "Allow pal?"; press Allow with its remote. The wait counts down from 35 s.
+2. **Allow**: pal opens the remote channel and the TV asks "Allow pal?";
+   press Allow with its remote. The wait counts down from 35 s. When another
+   app on this machine was allowed already, its token is taken and the TV
+   does not ask.
    Then IP Control asks once more, for sound and picture
    (`createAccessToken`), with the same wait. Escape skips it; with IP
    Remote off, Deny, or no answer the setup still finishes, and Ready says
@@ -57,8 +59,20 @@ storage (`<data dir>/pal/storage/samsungtv.json`, `devices`); which TV is
 current is the `device` setting. The TV may hand out a new token on a
 connect; it is kept. A TV that forgot the token asks "Allow pal?" again on
 the next connect, and pal keeps that prompt up for the whole 35 s, so Allow
-works; when no one allows it, pal does not ask again by itself, only when
-the remote is used. A TV paired without sound and picture (paired before
+works. pal opens the remote only when it is used, and once the TV has asked,
+whatever ends the prompt, only Set Up Samsung TV asks again: a 2024 TV
+forgets tokens it just gave when its remote service restarts, so anything
+that reconnects by itself puts the prompt up again each time. That service
+also answers the app reads, which therefore go one at a time.
+
+The TV knows one remote token per machine, whatever name an app gives, so
+allowing one app takes the token from the others there. The apps on a machine
+therefore share it in `~/.local/state/samsungtv/<device id>.json`
+(`$XDG_STATE_HOME`; `protocol/shared.ts` has the format, and
+[Wisp](https://github.com/zcag/wisp) uses the same file), with a lock beside
+it so that one prompt is up at a time.
+
+A TV paired without sound and picture (paired before
 they existed, or IP Remote was off) is offered them on the remote: `b`
 there asks the TV, the wait counting down in the sound row; the rest of
 the pairing stays. When the TV no longer knows IP Control's token (it answers

@@ -175,7 +175,10 @@ export async function appsOf(dev: Paired, fresh = false): Promise<App[]> {
   if (!fresh && appLists.has(dev.id)) return appLists.get(dev.id)!;
   const cached = (await storage.get(`apps:${dev.id}`, NAME)) as App[] | null;
   if (!fresh && cached) { appLists.set(dev.id, cached); return cached; }
-  const list = [...(await (await ensure()).apps())].sort((a, b) => a.name.localeCompare(b.name));
+  const c = await ensure();
+  // The TV's own list comes over the remote alone: not swapped for the known ids while that is closed.
+  if (cached?.some((a) => a.icon) && !c.remoteUp) { appLists.set(dev.id, cached); return cached; }
+  const list = [...(await c.apps())].sort((a, b) => a.name.localeCompare(b.name));
   appLists.set(dev.id, list);
   await storage.set(`apps:${dev.id}`, list, NAME).catch(() => {});
   return list;

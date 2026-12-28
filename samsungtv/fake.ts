@@ -115,6 +115,7 @@ export function fakeDriver(dir: string): Driver {
         async setColorTone(tone) { ipcCheck(); did("tone", { tone }); write((tv) => { tv.picture = { values: {}, ...tv.picture, tone }; }); },
         async openUrl(url) { ipcCheck(); did("open", { url }); },
         get remoteUp() { return on(); },
+        async openRemote() {},
         async key(key, press = "tap") {
           need(); did("key", { key, press });
           if (key === "power") write((tv) => { tv.power = "standby"; });

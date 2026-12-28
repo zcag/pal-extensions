@@ -5,13 +5,17 @@
 // remote websocket (plain ws, the same messages the TV's wss carries) and
 // IP Control (plain http, the JSON-RPC the TV's https carries: the sound
 // output, the input, the volume on a soundbar, the picture, a web page).
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Server, ServerWebSocket } from "bun";
-import { makeDriver } from "../samsungtv/device.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { makeDriver as driverOf, type Wiring } from "../samsungtv/device.ts";
 import { isSamsung, magicPacket, msearch, parseResponse } from "../samsungtv/protocol/net.ts";
 import { appsMsg, imeText, keyMsg, parseApps, refusal, remoteUrl, textEndMsg, textMsg } from "../samsungtv/protocol/remote.ts";
 import { currentOf, inputId, modeName, modeOf, parseSpeakers, result, Unpaired } from "../samsungtv/protocol/ipc.ts";
 import { outputName } from "../samsungtv/remote.ts";
+import { Shared } from "../samsungtv/protocol/shared.ts";
 import { decodeEntities, parseInfo } from "../samsungtv/protocol/rest.ts";
 import { envelope, fault, fields, hms, mediaOf, RC } from "../samsungtv/protocol/upnp.ts";
 import type { ChangeEvent, Conn, Paired } from "../samsungtv/types.ts";
@@ -126,11 +130,13 @@ type Tv = {
   /** Installed apps by id, with whether each is in front. */
   apps: Record<string, { name: string; visible: boolean }>;
   /** What the remote's connect answers: a token, or a refusal event. */
-  answer: { token: string } | { refuse: string };
+  answer: { token: string } | { refuse: string } | "silent";
   installed: unknown[];
   got: any[];
   soap: string[];
   sockets: Set<ServerWebSocket<unknown>>;
+  /** The most app reads that were open at one time. */
+  appsAtOnce: number;
   urls: string[];
   /** IP Control: the token Allow hands out and knows, the external outputs, the one in use, the input, the picture, whether it takes an input straight, every call. */
   ipc: { token: string; speakers: { deviceName: string; deviceId: string }[]; speaker: string; input: string; mode: string; contrast: number; direct: boolean; calls: any[] };
@@ -141,11 +147,16 @@ type Tv = {
 
 let server: Server<unknown> | undefined;
 let conn: Conn | undefined;
-afterEach(async () => { await conn?.close(); conn = undefined; server?.stop(true); server = undefined; });
+let stateDir = "";
+beforeEach(() => { stateDir = mkdtempSync(join(tmpdir(), "samsungtv-")); });
+const makeDriver = (w: Wiring) => driverOf({ stateDir, ...w });
+const shared = () => new Shared(INFO.device.duid, stateDir);
+afterEach(async () => { rmSync(stateDir, { recursive: true, force: true }); await conn?.close(); conn = undefined; server?.stop(true); server = undefined; });
 
 function standIn(): { tv: Tv; port: number } {
-  const tv: Tv = { power: "on", volume: 10, muted: false, apps: { "111299001912": { name: "YouTube", visible: false } }, answer: { token: "t-1" }, installed: [], got: [], soap: [], sockets: new Set(), urls: [],
+  const tv: Tv = { power: "on", volume: 10, muted: false, apps: { "111299001912": { name: "YouTube", visible: false } }, answer: { token: "t-1" }, installed: [], got: [], soap: [], sockets: new Set(), urls: [], appsAtOnce: 0,
     ipc: { token: "ipc-1", speakers: [{ deviceName: "Q-Symphony", deviceId: "QSYM-RECEIVER" }, { deviceName: "Soundbar(HDMI-eARC)", deviceId: "RCV-1" }], speaker: "QSYM-RECEIVER", input: "HDMI1", mode: "FilmmakerMode", contrast: 40, direct: true, calls: [] } };
+  let reading = 0;
   server = Bun.serve({
     port: 0,
     async fetch(req, srv) {
@@ -175,6 +186,9 @@ function standIn(): { tv: Tv; port: number } {
       if (u.pathname === "/api/v2/") return Response.json({ ...INFO, device: { ...INFO.device, PowerState: tv.power } });
       const app = /^\/api\/v2\/applications\/(.+)$/.exec(u.pathname)?.[1];
       if (app) {
+        tv.appsAtOnce = Math.max(tv.appsAtOnce, ++reading);
+        await Bun.sleep(1);
+        reading--;
         const a = tv.apps[decodeURIComponent(app)];
         if (!a) return Response.json({ code: 404 }, { status: 404 });
         if (req.method !== "GET") { tv.got.push({ rest: req.method, app }); return new Response("true"); }
@@ -200,6 +214,7 @@ function standIn(): { tv: Tv; port: number } {
       open(ws) {
         tv.sockets.add(ws);
         const a = tv.answer;
+        if (a === "silent") return;
         ws.send(JSON.stringify("refuse" in a ? { event: a.refuse } : { event: "ms.channel.connect", data: { id: "x", token: a.token, clients: [] } }));
       },
       message(ws, m) {
@@ -229,6 +244,7 @@ describe("the driver against a stand-in TV", () => {
     expect(found).toMatchObject({ name: '75" Neo QLED', power: "on", tokenAuth: true });
     expect(await (await d.pair(found)).token).toBe("t-1");
     expect(tv.urls).toEqual(["?name=cGFs"]);
+    expect(shared().read()).toEqual({ token: "t-1", asked: false });
     tv.answer = { refuse: "ms.channel.unauthorized" };
     await expect((await d.pair(found)).token).rejects.toThrow("Deny was pressed");
   });
@@ -240,7 +256,7 @@ describe("the driver against a stand-in TV", () => {
     const events: ChangeEvent[] = [];
     const c = (conn = await d.connect(paired()));
     c.on((e) => events.push(e));
-    await until(() => c.remoteUp);
+    await c.openRemote();
     expect(tv.urls.at(-1)).toBe("?name=cGFs&token=t-1");
     expect([c.power(), c.volume(), c.muted(), c.media()]).toEqual(["on", 10, false, undefined]);
     await c.key("up");
@@ -258,7 +274,7 @@ describe("the driver against a stand-in TV", () => {
     const { tv, port } = standIn();
     tv.answer = { token: "t-new" };
     const c = (conn = await makeDriver({ port, pollMs: 60_000 }).connect(paired("t-old")));
-    await until(() => c.remoteUp);
+    await c.openRemote();
     expect(tv.urls.at(-1)).toBe("?name=cGFs&token=t-old");
     expect(c.token).toBe("t-new");
   });
@@ -266,7 +282,8 @@ describe("the driver against a stand-in TV", () => {
   test("the keyboard opening, its text, and closing", async () => {
     const { tv, port } = standIn();
     const c = (conn = await makeDriver({ port, pollMs: 60_000 }).connect(paired()));
-    await until(() => c.remoteUp && tv.sockets.size === 1);
+    await c.openRemote();
+    await until(() => tv.sockets.size === 1);
     const ws = [...tv.sockets][0];
     ws.send(JSON.stringify({ event: "ms.remote.imeStart" }));
     await until(() => c.keyboard().open);
@@ -279,7 +296,7 @@ describe("the driver against a stand-in TV", () => {
   test("apps: the TV's list when it gives one, else the catalog over REST; launch over REST, and the icon", async () => {
     const { tv, port } = standIn();
     const c = (conn = await makeDriver({ port, pollMs: 60_000 }).connect(paired()));
-    await until(() => c.remoteUp);
+    await c.openRemote();
     // A 2024 TV may answer installedApp.get with nothing: YouTube is found by its catalog id.
     expect(await c.apps()).toEqual([{ id: "111299001912", name: "YouTube" }]);
     tv.installed = [{ appId: "3201606009684", name: "Spotify", app_type: 4, icon: "/i/sp.png" }];
@@ -294,17 +311,61 @@ describe("the driver against a stand-in TV", () => {
     expect(tv.got.some((g) => g.params?.event === "ed.apps.launch")).toBe(false);
   });
 
-  test("a TV that refused the token is not asked again by the poll, only when the remote is used", async () => {
+  test("a TV that forgot the token asks once, when a key is pressed: not by the poll, nor by more keys, whatever ended its prompt; pairing asks again", async () => {
+    for (const ends of ["denied", "dropped"] as const) {
+      const { tv, port } = standIn();
+      shared().write({});
+      tv.answer = ends === "denied" ? { refuse: "ms.channel.unauthorized" } : "silent";
+      const d = makeDriver({ port, pollMs: 10, silentMs: 20 });
+      const c = (conn = await d.connect(paired("t-old")));
+      await Bun.sleep(50);
+      expect(tv.urls).toEqual([]);
+      const key = c.key("up").then(() => "sent", (e) => String(e));
+      if (ends === "dropped") {
+        await until(() => shared().read().asked === true && tv.sockets.size === 1);
+        for (const ws of tv.sockets) ws.close();
+      }
+      expect(await key).not.toBe("sent");
+      await expect(c.key("up")).rejects.toThrow("run Set Up Samsung TV");
+      await Bun.sleep(50);
+      expect(tv.urls.length).toBe(1);
+      tv.answer = { token: "t-new" };
+      expect(await (await d.pair((await d.probe("127.0.0.1"))!)).token).toBe("t-new");
+      await c.key("up");
+      await until(() => sends(tv).length === 1);
+      expect([tv.urls.length, tv.urls.at(-1), c.token]).toEqual([3, "?name=cGFs&token=t-new", "t-new"]);
+      await c.close(); server!.stop(true);
+    }
+  });
+
+  test("a remote the TV closed stays closed until it is used, and the poll asks after apps one at a time", async () => {
     const { tv, port } = standIn();
-    tv.answer = { refuse: "ms.channel.unauthorized" };
-    const c = (conn = await makeDriver({ port, pollMs: 10 }).connect(paired("t-old")));
-    await until(() => tv.urls.length === 1);
-    await Bun.sleep(50);
-    expect(tv.urls.length).toBe(1);
-    tv.answer = { token: "t-new" };
+    tv.apps["3201606009684"] = { name: "Spotify", visible: true };
+    const c = (conn = await makeDriver({ port, pollMs: 10 }).connect(paired()));
     await c.key("up");
-    await until(() => sends(tv).length === 1);
-    expect([tv.urls.length, c.token, sends(tv)[0].params.DataOfCmd]).toEqual([2, "t-new", "KEY_UP"]);
+    await until(() => tv.sockets.size === 1);
+    for (const ws of tv.sockets) ws.close();
+    await until(() => !c.remoteUp && c.foreground()?.id === "3201606009684");
+    await Bun.sleep(50);
+    expect([tv.urls.length, tv.appsAtOnce]).toEqual([1, 1]);
+    await c.key("up");
+    expect(tv.urls.length).toBe(2);
+  });
+
+  test("one app asks at a time: the prompt another app put up is waited for and counts, answered or not", async () => {
+    const { tv, port } = standIn();
+    const d = makeDriver({ port, pollMs: 60_000 }), found = (await d.probe("127.0.0.1"))!;
+    for (const [left, token] of [[{ token: "t-other" }, "t-1"], [{ asked: true }, undefined]] as const) {
+      tv.urls.length = 0;
+      const unlock = shared().lock()!;
+      const got = (await d.pair(found)).token.catch((e) => String(e));
+      await Bun.sleep(30);
+      expect(tv.urls).toEqual([]);
+      shared().write(left);
+      unlock();
+      if (token) { expect(await got).toBe(token); expect(tv.urls).toEqual(["?name=cGFs&token=t-other"]); }
+      else { expect(await got).toContain("No one pressed Allow"); expect(tv.urls).toEqual([]); }
+    }
   });
 
   test("standby: nothing read but power, no remote until asked; turning on presses Power on the socket, and the sound outputs are read", async () => {

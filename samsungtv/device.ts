@@ -1,18 +1,20 @@
 // The real driver: finds TVs (mDNS `_samsungmsf._tcp`, whose TXT `se`
 // names the REST base, plus SSDP for TVs that answer it), pairs (the
 // Allow prompt), and keeps one connection per TV. The connection is the
-// remote websocket while the screen is on (keys, text, the app list),
+// remote websocket (keys, text, the app list),
 // and a poll of REST and UPnP every `POLL_MS` for what the websocket does
 // not tell: power, volume and mute, the app in front, a DLNA sender's
 // media. With IP Control paired the poll also asks it what the TV is
 // showing (the input, the exact volume, the picture mode, the sound output
 // in use, whether the screen is on); the outputs themselves are listed when
 // asked (a remote opening, a switch) and as the TV comes on (in standby it
-// lists none). A remote that drops while the TV is on is reopened with
-// backoff; one that drops because the TV went to standby is not.
+// lists none). The remote opens when someone uses it (a key, a move, text)
+// and stays open; nothing opens it by itself, since a TV that forgot the
+// token answers each connect with its Allow prompt.
 import * as ipc from "./protocol/ipc.ts";
 import * as rest from "./protocol/rest.ts";
-import { Remote, Refused, KEYS, appsMsg, parseApps, clickMsg, iconMsg, imeText, keyMsg, moveMsg, remoteUrl, textEndMsg, textMsg } from "./protocol/remote.ts";
+import { Remote, KEYS, appsMsg, parseApps, clickMsg, iconMsg, imeText, keyMsg, moveMsg, remoteUrl, textEndMsg, textMsg } from "./protocol/remote.ts";
+import { connectShared, Shared } from "./protocol/shared.ts";
 import { ssdp, wol } from "./protocol/net.ts";
 import * as upnp from "./protocol/upnp.ts";
 import type { App, AppState, ChangeEvent, Conn, Driver, Found, Input, Key, Keyboard, Media, Paired, Pairing, Picture, PictureField, Power, Press, Sound } from "./types.ts";
@@ -21,12 +23,13 @@ import type { App, AppState, ChangeEvent, Conn, Driver, Found, Input, Key, Keybo
 export const POLL_MS = 3000;
 /** In polls, how old the list of sound outputs may get while the TV is on: a soundbar that wakes after the TV joins it late; sooner when the TV plays on one the list does not have yet. */
 const SPEAKERS_POLLS = 10, UNKNOWN_SPEAKER_POLLS = 2;
-/** A TV that knows the token answers within this; one still silent is showing its Allow prompt (a token it forgot), held open for `PAIR_MS`. */
-const CONNECT_MS = 5000;
 /** The Allow prompt stays up about 30 s on current TVs. */
 export const PAIR_MS = 35_000;
+/** In polls, how often the whole catalog is asked which apps the TV has. */
+const CATALOG_POLLS = 100;
+/** How long one round of asking after apps may take on a TV that stopped answering. */
+const APPS_MS = 5000;
 const HOLD_MS = 1000;
-const RETRY_MIN_MS = 2000, RETRY_MAX_MS = 30_000;
 /** How long a turn-on waits for the TV to say it is on. */
 const WAKE_MS = 20_000;
 /** How long a switch (sound, input, picture mode) waits for the TV to report it, asking every `STEP_MS`. */
@@ -55,9 +58,10 @@ export const PORTS: Input[] = [
 
 /**
  * Where the driver talks: the TV's own ports by default; the tests point
- * every channel at one local server (`port`, plain ws) instead.
+ * every channel at one local server (`port`, plain ws) instead, and the
+ * machine's shared token at a directory of theirs (`stateDir`).
  */
-export type Wiring = { port?: number; secure?: boolean; pollMs?: number; stepMs?: number };
+export type Wiring = { port?: number; secure?: boolean; pollMs?: number; stepMs?: number; silentMs?: number; stateDir?: string };
 
 export function makeDriver(w: Wiring = {}): Driver {
   const restPort = w.port ?? 8001, upnpPort = w.port ?? 9197;
@@ -75,13 +79,13 @@ export function makeDriver(w: Wiring = {}): Driver {
     async pair(found) {
       let cancel = () => {};
       const token = (async () => {
-        const r = await Promise.race([
-          Remote.connect(remote(found.address), PAIR_MS),
+        const { remote: r, token } = await Promise.race([
+          connectShared(new Shared(found.id, w.stateDir), undefined, (t) => Remote.connect(remote(found.address, t), PAIR_MS), { ask: true, silentMs: w.silentMs }),
           new Promise<never>((_, rej) => { cancel = () => rej(new Error("The pairing was cancelled")); }),
         ]);
         r.close();
-        if (!r.token) throw new Error(`${found.name} allowed pal but gave no token; is it a 2016 or later Tizen TV?`);
-        return r.token;
+        if (!token) throw new Error(`${found.name} allowed pal but gave no token; is it a 2016 or later Tizen TV?`);
+        return token;
       })();
       return { token, cancel: () => cancel() } satisfies Pairing;
     },
@@ -91,7 +95,7 @@ export function makeDriver(w: Wiring = {}): Driver {
       return { token, cancel: () => ac.abort() } satisfies Pairing;
     },
     async connect(device) {
-      const c = new RealConn(device, { remote, restPort, upnpPort, ipc: ipcWire, pollMs: w.pollMs ?? POLL_MS, stepMs: w.stepMs ?? STEP_MS });
+      const c = new RealConn(device, { remote, restPort, upnpPort, ipc: ipcWire, pollMs: w.pollMs ?? POLL_MS, stepMs: w.stepMs ?? STEP_MS, silentMs: w.silentMs, shared: new Shared(device.id, w.stateDir) });
       await c.start();
       return c;
     },
@@ -136,7 +140,7 @@ async function mdns(timeoutMs: number): Promise<string[]> {
   });
 }
 
-type Wired = { remote: (address: string, token?: string) => string; restPort: number; upnpPort: number; ipc: ipc.Wire; pollMs: number; stepMs: number };
+type Wired = { remote: (address: string, token?: string) => string; restPort: number; upnpPort: number; ipc: ipc.Wire; pollMs: number; stepMs: number; silentMs?: number; shared: Shared };
 
 class RealConn implements Conn {
   private r: Remote | undefined;
@@ -144,10 +148,6 @@ class RealConn implements Conn {
   private listeners = new Set<(e: ChangeEvent) => void>();
   private closed = false;
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
-  private retryMs = RETRY_MIN_MS;
-  private retryAt = 0;
-  /** The TV asked to allow pal and no one did: not asked again until the remote is used. */
-  private refused = false;
   token: string;
   private st: { power: Power; volume?: number; muted?: boolean; front?: AppState; media?: Media; keyboard: Keyboard; sound?: Sound; input?: Input["id"]; picture?: Picture } = { power: "unknown", keyboard: { open: false } };
   ipcToken: string | undefined;
@@ -161,11 +161,10 @@ class RealConn implements Conn {
   get remoteUp() { return !!this.r?.open; }
   private emit(e: ChangeEvent) { for (const l of this.listeners) { try { l(e); } catch {} } }
 
-  /** The first poll, then the remote when the screen is on: a TV in standby still connects, with keys waiting for it to wake. */
+  /** The first poll: a TV in standby still connects, with keys waiting for it to wake. */
   async start() {
     await this.poll();
     if (this.st.power === "off") throw new Error(`${this.device.name} does not answer; is it on and on this network?`);
-    if (this.opening) await Promise.race([this.opening.catch(() => {}), sleep(CONNECT_MS)]);
     this.schedule();
   }
 
@@ -188,7 +187,6 @@ class RealConn implements Conn {
       else if (this.ipcToken) void this.readSound().catch(() => {});
     }
     if (power !== "on") return;
-    if (!this.r && !this.opening && !this.refused && Date.now() >= this.retryAt) void this.openRemote().catch(() => {});
     const [upnpVol, upnpMute, media, front, states] = await Promise.all([
       upnp.soap(a, upnp.RC, "GetVolume", { Channel: "Master" }, 2000, this.w.upnpPort).then((f) => Number(f.CurrentVolume), () => undefined),
       upnp.soap(a, upnp.RC, "GetMute", { Channel: "Master" }, 2000, this.w.upnpPort).then((f) => f.CurrentMute === "1", () => undefined),
@@ -227,11 +225,27 @@ class RealConn implements Conn {
     return upnp.mediaOf(t, p, Date.now());
   }
 
-  /** The visible app among those listed (the catalog's when no list was read yet). */
+  /** Asked one at a time: the service that answers also runs the remote, and does not take many requests at once. Ends at the one in front when `front`. */
+  private async appStates(ids: string[], front = false): Promise<AppState[]> {
+    const out: AppState[] = [], until = Date.now() + APPS_MS;
+    for (const id of ids) {
+      if (this.closed || Date.now() > until) break;
+      const s = await rest.appState(this.device.address, id, 2000, this.w.restPort);
+      if (s) out.push({ ...s, id });
+      if (front && s?.visible) break;
+    }
+    return out;
+  }
+  private frontIds: string[] | undefined;
+  private frontPolls = 0;
+  /** The visible app: the one that was is asked first, then those listed, or the catalog's this TV has (the whole catalog again every `CATALOG_POLLS`). */
   private async readFront(): Promise<AppState | undefined> {
-    const ids = (this.appList ?? rest.CATALOG).map((x) => x.id);
-    const states = await Promise.all(ids.map((id) => rest.appState(this.device.address, id, 2000, this.w.restPort)));
-    return states.find((s) => s?.visible);
+    if (this.frontPolls++ % CATALOG_POLLS === 0) this.frontIds = undefined;
+    const was = this.st.front?.id, ids = this.appList?.map((x) => x.id) ?? this.frontIds;
+    const all = ids ?? rest.CATALOG.map((x) => x.id);
+    const states = await this.appStates(was ? [was, ...all.filter((id) => id !== was)] : all, !!ids);
+    if (!ids && states.length) this.frontIds = states.map((s) => s.id);
+    return states.find((s) => s.visible);
   }
 
   private setFront(f: AppState | undefined) {
@@ -245,34 +259,31 @@ class RealConn implements Conn {
   }
 
   /**
-   * Open the remote (one attempt at a time); a later drop schedules the next attempt, backing off.
-   * A TV that asks to allow pal again keeps the prompt up for the whole `PAIR_MS`, so Allow works and
-   * its new token is kept; when no one allows it, only using the remote asks again.
+   * Open the remote (one attempt at a time), when someone uses it. A TV that asks to allow pal keeps
+   * the prompt up for the whole `PAIR_MS`, so Allow works and its new token is kept; once it has
+   * asked, only pairing asks again (`connectShared`).
    */
-  private openRemote(): Promise<void> {
+  openRemote(): Promise<void> {
     if (this.r?.open) return Promise.resolve();
     return (this.opening ??= (async () => {
-      const asking = setTimeout(() => this.emit({ kind: "connection", up: false, error: `Press Allow on ${this.device.name} to let pal use its remote` }), CONNECT_MS);
+      const asking = () => this.emit({ kind: "connection", up: false, error: `Press Allow on ${this.device.name} to let pal use its remote` });
       try {
-        const r = await Remote.connect(this.w.remote(this.device.address, this.token), PAIR_MS);
+        const { remote: r, token } = await connectShared(this.w.shared, this.token, (t) => Remote.connect(this.w.remote(this.device.address, t), PAIR_MS), { asking, silentMs: this.w.silentMs });
         if (this.closed) { r.close(); return; }
-        this.r = r; this.retryMs = RETRY_MIN_MS;
-        if (r.token && r.token !== this.token) { this.token = r.token; this.emit({ kind: "token", token: r.token }); }
+        this.r = r;
+        if (token && token !== this.token) { this.token = token; this.emit({ kind: "token", token }); }
         r.on((e) => this.onEvent(e.event, e.data));
         r.onClose((why) => {
           if (this.r !== r) return;
           this.r = undefined;
           if (this.st.keyboard.open) { this.st.keyboard = { open: false }; this.emit({ kind: "keyboard" }); }
           this.emit({ kind: "connection", up: false, error: why });
-          this.retryAt = Date.now() + this.retryMs; this.retryMs = Math.min(RETRY_MAX_MS, this.retryMs * 2);
         });
         this.emit({ kind: "connection", up: true });
       } catch (e) {
-        if (e instanceof Refused) this.refused = true;
-        this.retryAt = Date.now() + this.retryMs; this.retryMs = Math.min(RETRY_MAX_MS, this.retryMs * 2);
         this.emit({ kind: "connection", up: false, error: errorMessage(e) });
         throw e;
-      } finally { clearTimeout(asking); this.opening = undefined; }
+      } finally { this.opening = undefined; }
     })());
   }
 
@@ -284,12 +295,11 @@ class RealConn implements Conn {
     this.emit({ kind: "keyboard" });
   }
 
-  /** The remote, opened now when the TV is on and it is not; why not, in words. */
+  /** The remote for a key, a move or text someone gave: opened now when the TV is on and it is not, the TV asking again if it must; why not, in words. */
   private async remote(): Promise<Remote> {
     if (this.r?.open) return this.r;
     // Network standby keeps the websocket on some TVs (KEY_POWER wakes from there); off is off.
     if (this.st.power === "off") throw new Error(`${this.device.name} is off`);
-    this.refused = false;
     await this.openRemote();
     if (!this.r) throw new Error("The TV's remote is not connected");
     return this.r;
@@ -407,16 +417,16 @@ class RealConn implements Conn {
   /** `ed.installedApp.get` when the remote is up and it answers with apps; else every catalog app the TV has, over REST. */
   async apps(): Promise<App[]> {
     // A 2024 QE75QN85D never answers `ed.installedApp.get`: asked once, then the known ids alone (a list waited 5 s on it every time and ran the index's 10 s out).
-    if (!this.unlisted && (this.r?.open || this.st.power === "on")) {
-      const r = await this.remote().catch(() => undefined);
-      const e = r && (await r.request(appsMsg(), "ed.installedApp.get", 2000).catch(() => undefined));
+    const r = this.r;
+    if (!this.unlisted && r?.open) {
+      const e = (await r.request(appsMsg(), "ed.installedApp.get", 2000).catch(() => undefined));
       const listed = e ? parseApps(e.data) : [];
       if (listed.length) return (this.appList = listed);
-      if (r && !e) this.unlisted = true;
+      if (!e) this.unlisted = true;
     }
-    const states = await Promise.all(rest.CATALOG.map((a) => rest.appState(this.device.address, a.id, 2000, this.w.restPort)));
+    const has = new Set((await this.appStates(rest.CATALOG.map((a) => a.id))).map((s) => s.id));
     const seen = new Set<string>(), out: App[] = [];
-    rest.CATALOG.forEach((a, i) => { if (states[i] && !seen.has(a.name)) { seen.add(a.name); out.push({ id: a.id, name: a.name }); } });
+    for (const a of rest.CATALOG) if (has.has(a.id) && !seen.has(a.name)) { seen.add(a.name); out.push({ id: a.id, name: a.name }); }
     return (this.appList = out);
   }
   foreground() { return this.st.front; }
@@ -430,7 +440,8 @@ class RealConn implements Conn {
   quit(id: string) { return rest.appRequest(this.device.address, id, "DELETE", 3000, this.w.restPort); }
   async icon(app: App): Promise<Uint8Array | null> {
     if (!app.icon) return null;
-    const e = await (await this.remote()).request(iconMsg(app.icon), "ed.apps.icon", 5000);
+    if (!this.r) return null;
+    const e = await this.r.request(iconMsg(app.icon), "ed.apps.icon", 5000);
     const b64 = e?.data?.imageBase64;
     return typeof b64 === "string" && b64 ? new Uint8Array(Buffer.from(b64, "base64")) : null;
   }
