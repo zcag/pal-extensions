@@ -253,6 +253,15 @@ describe("atc", () => {
     expect(mock.calls.filter((c) => c.method === "POST").at(-1)!.path).toBe("/api/sessions?host=laptop");
   });
 
+  test("ask the assistant: a query's own row while atc has one; picked, it is sent there and the chat opens", async () => {
+    mock.sessions = [...initial(), { ...initial()[0], sessionId: "hub", id: "hub0", title: "assistant", kind: "hub", state: "your-turn" }];
+    await host.request("bar/render", { extension: X, id: "sessions", ctx: { reason: "every" } }).catch(() => {});
+    const rows = (await host.request<{ palette: string; items: Item[] }[]>("fallback", { query: "is the parser done" })).find((r) => r.palette === "sessions")!.items;
+    expect(rows.map((r) => r.id)).toEqual(["ask:is the parser done"]);
+    expect(await host.pick(X, "sessions", rows[0].id)).toMatchObject({ push: { palette: "chat" } });
+    expect(mock.sessions.find((s) => s.sessionId === "hub")!.lastPrompt).toBe("is the parser done");
+  });
+
   test("a refused token and no server at all say so in the palette and keep the bar quiet", async () => {
     host.changeSettings(X, { settings: settings({ token: "wrong" }) });
     expect((await host.list(X, "sessions", "", { refresh: true }))[0]).toMatchObject({ id: "hint:problem", name: "atc refused the token: check it under Settings › Extensions › atc" });

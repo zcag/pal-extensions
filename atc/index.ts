@@ -14,7 +14,7 @@
 // machine (api.ts). Sending a message is `POST /send`, which pastes it into
 // the session's prompt; a key on a permission prompt goes through the
 // session's terminal (keys.ts); a stopped session is resumed first.
-import { bar, clipboard, errorMessage, failed, hint, home, mdEscape, now, state, terminal, toast, truncate, view as liveView, when, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Item, type LinkParams, type Metadata, type View } from "@zcag/pal";
+import { oneLine, bar, clipboard, errorMessage, failed, hint, home, mdEscape, now, state, terminal, toast, truncate, view as liveView, when, type Accessory, type Action, type Arg, type BarCtx, type BarItem, type Ctx, type Detail, type Effect, type Extension, type Item, type LinkParams, type Metadata, type View } from "@zcag/pal";
 import * as api from "./api.ts";
 import { ApiError, NotSetUp, conf, server, type Limits, type Message, type Session, type Usage } from "./api.ts";
 import { render as renderChat } from "./chat.ts";
@@ -439,7 +439,24 @@ async function detail(id: string): Promise<Detail> {
   return { markdown: md.join("\n\n") || "*Nothing said yet.*", metadata: meta };
 }
 
+/** The row for a query nothing else answers: asked of atc's assistant, its standing conversation. */
+const ASK_ID = "ask:";
+const assistant = (list: Session[]) => list.find((s) => s.kind === "hub" && s.title.toLowerCase() === "assistant");
+async function askRows(query: string): Promise<Item[]> {
+  const q = query.trim();
+  if (!q || !assistant(await sessions().catch(() => [] as Session[]))) return [];
+  return [{ id: ASK_ID + q, name: "Ask the assistant", subtitle: oneLine(q), icon: MARK, actions: [{ id: "ask", title: "Ask" }] }];
+}
+async function ask(text: string): Promise<Effect> {
+  const s = assistant(await sessions().catch(() => [] as Session[]));
+  if (!s) return toast("No assistant", "atc lists no assistant conversation", "failure");
+  try { await sendTo(s, text); } catch (e) { return failed("ask", e); }
+  live.restart();
+  return chatPush(s.sessionId, s.title);
+}
+
 async function pick(id: string, action?: string, ctx?: Ctx): Promise<Effect> {
+  if (id.startsWith(ASK_ID)) return ask(id.slice(ASK_ID.length));
   if (id.startsWith("hint:")) return { keep: true };
   const list = await sessions().catch(() => [] as Session[]);
   const ids = ctx?.ids ?? [id];
@@ -748,6 +765,7 @@ export default {
       list: (_q, ctx) => list(ctx),
       detail,
       pick,
+      fallback: askRows,
       suggest: async () => {
         const all = await sessions().catch(() => [] as Session[]);
         const hosts = new Set(all.map((s) => s.host)).size > 1;

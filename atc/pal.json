@@ -92,6 +92,7 @@
   "palettes": {
     "sessions": {
       "title": "Sessions",
+      "fallback": true,
       "description": "Every session atc lists, the ones that need you first: the machine, folder and branch, what it is doing or asking to run, or what its turn ended on in one line; the pane leads with atc's summary of the reply, then your last message, the reply itself, its pages and what it spent.",
       "kind": "live",
       "lazy": true,
